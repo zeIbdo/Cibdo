@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Cibdo.Api/Cibdo.Api.csproj" />
+    <Project Path="src/Cibdo.Application/Cibdo.Application.csproj" />
+    <Project Path="src/Cibdo.Domain/Cibdo.Domain.csproj" />
+    <Project Path="src/Cibdo.Infrastructure/Cibdo.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cibdo.IntegrationTests/Cibdo.IntegrationTests.csproj" />
+    <Project Path="tests/Cibdo.UnitTests/Cibdo.UnitTests.csproj" />
+  </Folder>
+</Solution>
