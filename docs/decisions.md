@@ -51,3 +51,7 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Central Package Management (Directory.Packages.props), shared settings in Directory.Build.props, warnings as errors, latest-recommended analyzers, .editorconfig enforced in build.
 - Postgres via Docker Compose; secrets in user-secrets and `.env` (gitignored).
 - Later: GitHub Actions CI, Testcontainers integration tests, Dockerfile for the API.
+
+## Notes for later phases
+
+- EF configuration: `Currency.Code` is a computed alias of `Id` — call `builder.Ignore(c => c.Code)` and map `Id` to the `code` column.

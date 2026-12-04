@@ -15,16 +15,11 @@ public sealed record Money
         {
             return MoneyErrors.NegativeAmount;
         }
-        if (string.IsNullOrWhiteSpace(currency))
+        if (!CurrencyCodeRules.TryNormalize(currency, out var code))
         {
             return MoneyErrors.InvalidCurrencyCode;
         }
-        currency = currency.Trim().ToUpperInvariant();
-        if (!(currency.Length == 3 && currency.All(char.IsAsciiLetter)))
-        {
-            return MoneyErrors.InvalidCurrencyCode;
-        }
-        return new Money(amount, currency);
+        return new Money(amount, code);
     }
 
     public Result<Money> Subtract(Money otherMoney)
