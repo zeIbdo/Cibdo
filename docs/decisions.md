@@ -1,0 +1,53 @@
+# Cibdo — Design Decisions
+
+One line per decision and why. Add new ones at the bottom of their section.
+
+## Scope (v1)
+
+- One wallet per user, many currencies (AZN, USD, EUR); transfers only within the same currency — exchange needs rates and a 4-account model, deferred.
+- Admin role exists (view, freeze/unfreeze, reverse, change tier) — built after core transfers.
+- Deposits and withdrawals go through a simulated payment provider behind an interface, confirmed by signed webhooks — realistic flow without banking licenses.
+- Fees and weekly/monthly limits are post-v1; v1 has per-transfer cap and daily limit per tier and currency.
+- No self-transfers. Recipient found by username or email. Recipient sees a partial sender name.
+
+## Ledger
+
+- Double-entry ledger with debit/credit direction and debit-normal/credit-normal accounts — standard accounting model, matches Modern Treasury / Square designs.
+- Entries are immutable; mistakes are fixed with reversal transactions — keeps a full audit trail.
+- Account balance is a cached column updated atomically with entries; entries are the source of truth.
+- Money is `bigint` minor units everywhere (DB and domain) — integers are exact; decimal places only matter at input/output.
+- `ledger_transactions.amount` is the requested business amount, not the sum of entries — stays correct once fees add extra entries.
+- Named `LedgerTransaction`, not `Transaction` — avoids confusion with DB transactions and `System.Transactions`.
+
+## Concurrency
+
+- Pessimistic row locking (`SELECT ... FOR UPDATE`) on both accounts, lower ID first — simple to reason about, no retry logic, ordering prevents deadlocks.
+- Postgres default isolation (Read Committed) — row locks give the safety; Serializable rejected because it needs generic retry handling.
+- CHECK balance ≥ 0 in the database as a last line of defense.
+- Idempotency key on every money-moving request, unique per user — retries can't move money twice.
+
+## Database
+
+- PostgreSQL (not MSSQL) — also useful for the planned move to Java.
+- UUID v7 IDs generated in .NET; snake_case names; enums stored as strings.
+- `ON DELETE RESTRICT` on ledger relationships — money history is never deleted by a side effect.
+- Wallets separated from accounts — a wallet is the user-facing product (freeze/close in one place), accounts are ledger concepts.
+
+## Architecture
+
+- Clean Architecture: Domain ← Application ← Infrastructure / Api.
+- CQRS with MediatR (or the source-generated Mediator library — decide on licensing).
+- No repositories: handlers use `IApplicationDbContext` — EF Core already is a repository and unit of work; queries bypass repositories in CQRS anyway.
+- Light DDD: rich entities, value objects (Money), aggregates (Wallet+Accounts, LedgerTransaction+Entries), domain errors. No strategic DDD — one bounded context.
+- Domain folders grouped by aggregate (Users/, Wallets/, Ledger/...), shared building blocks in Common/.
+- Result pattern for expected failures; exceptions only for programming bugs.
+- Error codes use `Area.Name` format (e.g. `Money.NegativeAmount`); `ErrorType` maps to HTTP status in the API layer.
+- Timestamps set by an EF SaveChanges interceptor using `TimeProvider`; `IHasTimestamps` is getter-only, entities use private setters.
+- Entities: private setters, private parameterless constructor for EF, static `Create` factory with validation.
+
+## Tooling
+
+- .NET 10 pinned via global.json; dotnet-ef as a local tool.
+- Central Package Management (Directory.Packages.props), shared settings in Directory.Build.props, warnings as errors, latest-recommended analyzers, .editorconfig enforced in build.
+- Postgres via Docker Compose; secrets in user-secrets and `.env` (gitignored).
+- Later: GitHub Actions CI, Testcontainers integration tests, Dockerfile for the API.
