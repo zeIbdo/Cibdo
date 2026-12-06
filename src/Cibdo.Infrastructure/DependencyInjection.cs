@@ -1,5 +1,6 @@
 ﻿using Cibdo.Application.Abstractions.Authentication;
 using Cibdo.Application.Abstractions.Data;
+using Cibdo.Domain.Accounts;
 using Cibdo.Domain.Tiers;
 using Cibdo.Domain.Users;
 using Cibdo.Domain.Wallets;
@@ -33,12 +34,12 @@ public static class DependencyInjection
                 .UseSnakeCaseNamingConvention()
                 .AddInterceptors(serviceProvider.GetRequiredService<TimestampsInterceptor>()));
 
-        services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IWalletRepository, WalletRepository>();
         services.AddScoped<ITierRepository, TierRepository>();
+        services.AddScoped<IAccountRepository, AccountRepository>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
 

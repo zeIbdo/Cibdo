@@ -18,6 +18,10 @@ public static class UserErrors
 
     public static readonly Error EmailTaken = Error.Conflict("User.EmailTaken", "This email is already registered.");
 
+    public static readonly Error PhoneTaken = Error.Conflict(
+        "User.PhoneTaken",
+        "This phone number is already registered.");
+
     public static readonly Error AlreadySuspended = Error.Conflict("User.AlreadySuspended", "This user is already suspended.");
 
     public static readonly Error AlreadyActive = Error.Conflict("User.AlreadyActive", "This user is already active.");

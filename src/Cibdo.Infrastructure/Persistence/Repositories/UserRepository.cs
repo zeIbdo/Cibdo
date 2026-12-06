@@ -19,5 +19,8 @@ public sealed class UserRepository : IUserRepository
     public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default) =>
         _dbContext.Users.AnyAsync(u => u.Email == email, cancellationToken);
 
+    public Task<bool> ExistsByPhoneAsync(string phone, CancellationToken cancellationToken = default) =>
+        _dbContext.Users.AnyAsync(u => u.Phone == phone, cancellationToken);
+
     public void Add(User user) => _dbContext.Users.Add(user);
 }
