@@ -1,5 +1,6 @@
 ﻿using Cibdo.Application.Abstractions.Data;
 using Cibdo.Infrastructure.Persistence;
+using Cibdo.Infrastructure.Persistence.Interceptors;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -17,10 +18,14 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException(
                 "Connection string 'Default' is missing. Set it with: dotnet user-secrets set \"ConnectionStrings:Default\" \"...\" --project src/Cibdo.Api");
 
-        services.AddDbContext<ApplicationDbContext>(options =>
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<TimestampsInterceptor>();
+
+        services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
             options
                 .UseNpgsql(connectionString)
-                .UseSnakeCaseNamingConvention());
+                .UseSnakeCaseNamingConvention()
+                .AddInterceptors(serviceProvider.GetRequiredService<TimestampsInterceptor>()));
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
 
