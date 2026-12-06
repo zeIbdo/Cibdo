@@ -38,7 +38,8 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Clean Architecture: Domain ← Application ← Infrastructure / Api.
 - CQRS with MediatR (or the source-generated Mediator library — decide on licensing).
 - No repositories: handlers use `IApplicationDbContext` — EF Core already is a repository and unit of work; queries bypass repositories in CQRS anyway.
-- Light DDD: rich entities, value objects (Money), aggregates (Wallet+Accounts, LedgerTransaction+Entries), domain errors. No strategic DDD — one bounded context.
+- Light DDD: rich entities, value objects (Money), aggregates (Currency, Tier+TierLimits, User, Wallet, Account, LedgerTransaction+Entries), domain errors. No strategic DDD — one bounded context.
+- Wallet and Account are separate aggregates, not one. System accounts (e.g. `cash-AZN`) belong to no wallet, and a transfer changes only two accounts: as its own aggregate, Account lets a transfer load and lock exactly the two rows it changes. As one Wallet+Accounts aggregate, every transfer would load all currency accounts of the wallet, and a USD transfer would block an unrelated AZN transfer of the same user. Rules that need both (a frozen wallet can't send, close only at zero balances) are checked in the handler, which loads both.
 - Domain folders grouped by aggregate (Users/, Wallets/, Ledger/...), shared building blocks in Common/.
 - Result pattern for expected failures; exceptions only for programming bugs.
 - Error codes use `Area.Name` format (e.g. `Money.NegativeAmount`); `ErrorType` maps to HTTP status in the API layer.
