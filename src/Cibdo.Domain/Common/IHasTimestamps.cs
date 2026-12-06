@@ -1,7 +1,6 @@
 ﻿namespace Cibdo.Domain.Common;
 
-public interface IHasTimestamps
+public interface IHasTimestamps:IHasCreatedAt
 {
-    DateTimeOffset CreatedAt { get; }
     DateTimeOffset? UpdatedAt { get; }
 }
