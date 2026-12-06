@@ -392,3 +392,8 @@ csharp_style_prefer_primary_constructors = false:suggestion
 # Test method names use underscores (Transfer_Fails_When_Insufficient_Funds)
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# EF Core migrations are generated code: analyzers and style rules skip them
+[src/Cibdo.Infrastructure/Persistence/Migrations/**.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
