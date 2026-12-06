@@ -12,5 +12,9 @@ public static class AccountErrors
 
     public static readonly Error InvalidAmount = Error.Validation("Account.InvalidAmount", "Amount must be greater than zero.");
 
+    public static readonly Error CurrencyMismatch = Error.Validation(
+        "Account.CurrencyMismatch",
+        "The amount's currency doesn't match the account's currency.");
+
     public static readonly Error InsufficientBalance = Error.Conflict("Account.InsufficientBalance", "The account balance is too low for this operation.");
 }

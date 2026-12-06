@@ -7,12 +7,14 @@ public class AccountTests
 {
     private static readonly Guid WalletId = Guid.CreateVersion7();
 
+    private static Money Azn(long amount) => Money.Create(amount, "AZN").Value;
+
     private static Account CreateWalletAccount(long startingBalance = 0)
     {
         var account = Account.CreateForWallet(WalletId, "AZN").Value;
         if (startingBalance > 0)
         {
-            account.Apply(EntryDirection.Credit, startingBalance);
+            account.Apply(EntryDirection.Credit, Azn(startingBalance));
         }
 
         return account;
@@ -23,7 +25,7 @@ public class AccountTests
         var account = Account.CreateForSystem("cash-AZN", "AZN", NormalBalance.Debit).Value;
         if (startingBalance > 0)
         {
-            account.Apply(EntryDirection.Debit, startingBalance);
+            account.Apply(EntryDirection.Debit, Azn(startingBalance));
         }
 
         return account;
@@ -118,7 +120,7 @@ public class AccountTests
     {
         var account = CreateWalletAccount(100);
 
-        var result = account.Apply(EntryDirection.Credit, 50);
+        var result = account.Apply(EntryDirection.Credit, Azn(50));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(150, account.Balance);
@@ -129,7 +131,7 @@ public class AccountTests
     {
         var account = CreateWalletAccount(100);
 
-        var result = account.Apply(EntryDirection.Debit, 30);
+        var result = account.Apply(EntryDirection.Debit, Azn(30));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(70, account.Balance);
@@ -140,7 +142,7 @@ public class AccountTests
     {
         var account = CreateCashAccount(100);
 
-        var result = account.Apply(EntryDirection.Debit, 50);
+        var result = account.Apply(EntryDirection.Debit, Azn(50));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(150, account.Balance);
@@ -151,7 +153,7 @@ public class AccountTests
     {
         var account = CreateCashAccount(100);
 
-        var result = account.Apply(EntryDirection.Credit, 30);
+        var result = account.Apply(EntryDirection.Credit, Azn(30));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(70, account.Balance);
@@ -162,7 +164,7 @@ public class AccountTests
     {
         var account = CreateWalletAccount(100);
 
-        var result = account.Apply(EntryDirection.Debit, 100);
+        var result = account.Apply(EntryDirection.Debit, Azn(100));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(0, account.Balance);
@@ -173,21 +175,19 @@ public class AccountTests
     {
         var account = CreateWalletAccount(100);
 
-        var result = account.Apply(EntryDirection.Debit, 101);
+        var result = account.Apply(EntryDirection.Debit, Azn(101));
 
         Assert.True(result.IsFailure);
         Assert.Equal(AccountErrors.InsufficientBalance, result.Error);
         Assert.Equal(100, account.Balance);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-50)]
-    public void Apply_NonPositiveAmount_ReturnsInvalidAmountAndKeepsBalance(long amount)
+    [Fact]
+    public void Apply_ZeroAmount_ReturnsInvalidAmountAndKeepsBalance()
     {
         var account = CreateWalletAccount(100);
 
-        var result = account.Apply(EntryDirection.Credit, amount);
+        var result = account.Apply(EntryDirection.Credit, Azn(0));
 
         Assert.True(result.IsFailure);
         Assert.Equal(AccountErrors.InvalidAmount, result.Error);
@@ -195,11 +195,32 @@ public class AccountTests
     }
 
     [Fact]
+    public void Apply_DifferentCurrency_ReturnsCurrencyMismatchAndKeepsBalance()
+    {
+        var account = CreateWalletAccount(100);
+        var usd = Money.Create(50, "USD").Value;
+
+        var result = account.Apply(EntryDirection.Credit, usd);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(AccountErrors.CurrencyMismatch, result.Error);
+        Assert.Equal(100, account.Balance);
+    }
+
+    [Fact]
+    public void Apply_NullAmount_Throws()
+    {
+        var account = CreateWalletAccount(100);
+
+        Assert.Throws<ArgumentNullException>(() => account.Apply(EntryDirection.Credit, null!));
+    }
+
+    [Fact]
     public void Apply_IncreaseOverflowsLong_Throws()
     {
         var account = CreateWalletAccount(long.MaxValue);
 
-        Assert.Throws<OverflowException>(() => account.Apply(EntryDirection.Credit, 1));
+        Assert.Throws<OverflowException>(() => account.Apply(EntryDirection.Credit, Azn(1)));
     }
 
     [Fact]
@@ -210,12 +231,12 @@ public class AccountTests
         var vusal = Account.CreateForWallet(Guid.CreateVersion7(), "AZN").Value;
 
         // Deposit 100 to Ali
-        cash.Apply(EntryDirection.Debit, 100);
-        ali.Apply(EntryDirection.Credit, 100);
+        cash.Apply(EntryDirection.Debit, Azn(100));
+        ali.Apply(EntryDirection.Credit, Azn(100));
 
         // Ali sends 30 to Vusal
-        ali.Apply(EntryDirection.Debit, 30);
-        vusal.Apply(EntryDirection.Credit, 30);
+        ali.Apply(EntryDirection.Debit, Azn(30));
+        vusal.Apply(EntryDirection.Credit, Azn(30));
 
         Assert.Equal(100, cash.Balance);
         Assert.Equal(70, ali.Balance);

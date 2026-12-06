@@ -10,19 +10,22 @@ public class LedgerTransactionTests
     private static readonly DateTimeOffset Now = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
     private const string IdempotencyKey = "key-1";
 
+    private static Money MoneyOf(long amount, string currency = "AZN") =>
+        Money.Create(amount, currency).Value;
+
     private static Account CreateWalletAccount(long balance, string currency = "AZN")
     {
         var account = Account.CreateForWallet(Guid.CreateVersion7(), currency).Value;
         if (balance > 0)
         {
-            account.Apply(EntryDirection.Credit, balance);
+            account.Apply(EntryDirection.Credit, MoneyOf(balance, currency));
         }
 
         return account;
     }
 
     private static Result<LedgerTransaction> Transfer(Account from, Account to, long amount) =>
-        LedgerTransaction.CreateTransfer(from, to, amount, IdempotencyKey, UserId, Now);
+        LedgerTransaction.CreateTransfer(from, to, MoneyOf(amount), IdempotencyKey, UserId, Now);
 
     [Fact]
     public void CreateTransfer_ValidInput_MovesMoney()
@@ -106,15 +109,13 @@ public class LedgerTransactionTests
         Assert.Equal(0, to.Balance);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-5)]
-    public void CreateTransfer_NonPositiveAmount_ReturnsInvalidAmountError(long amount)
+    [Fact]
+    public void CreateTransfer_ZeroAmount_ReturnsInvalidAmountError()
     {
         var from = CreateWalletAccount(100);
         var to = CreateWalletAccount(0);
 
-        var result = Transfer(from, to, amount);
+        var result = Transfer(from, to, 0);
 
         Assert.True(result.IsFailure);
         Assert.Equal(LedgerErrors.InvalidAmount, result.Error);
@@ -130,7 +131,7 @@ public class LedgerTransactionTests
         var from = CreateWalletAccount(100);
         var to = CreateWalletAccount(0);
 
-        var result = LedgerTransaction.CreateTransfer(from, to, 30, key, UserId, Now);
+        var result = LedgerTransaction.CreateTransfer(from, to, MoneyOf(30), key, UserId, Now);
 
         Assert.True(result.IsFailure);
         Assert.Equal(LedgerErrors.InvalidIdempotencyKey, result.Error);
@@ -144,7 +145,7 @@ public class LedgerTransactionTests
         var to = CreateWalletAccount(0);
         var key = new string('k', LedgerTransaction.MaxIdempotencyKeyLength + 1);
 
-        var result = LedgerTransaction.CreateTransfer(from, to, 30, key, UserId, Now);
+        var result = LedgerTransaction.CreateTransfer(from, to, MoneyOf(30), key, UserId, Now);
 
         Assert.True(result.IsFailure);
         Assert.Equal(LedgerErrors.InvalidIdempotencyKey, result.Error);
@@ -156,7 +157,7 @@ public class LedgerTransactionTests
         var from = CreateWalletAccount(100);
         var to = CreateWalletAccount(0);
 
-        var result = LedgerTransaction.CreateTransfer(from, to, 30, IdempotencyKey, Guid.Empty, Now);
+        var result = LedgerTransaction.CreateTransfer(from, to, MoneyOf(30), IdempotencyKey, Guid.Empty, Now);
 
         Assert.True(result.IsFailure);
         Assert.Equal(LedgerErrors.InvalidInitiator, result.Error);
@@ -179,7 +180,7 @@ public class LedgerTransactionTests
     public void CreateTransfer_FromSystemAccount_ReturnsSystemAccountNotAllowedError()
     {
         var cash = Account.CreateForSystem("cash-AZN", "AZN", NormalBalance.Debit).Value;
-        cash.Apply(EntryDirection.Debit, 100);
+        cash.Apply(EntryDirection.Debit, MoneyOf(100));
         var to = CreateWalletAccount(0);
 
         var result = Transfer(cash, to, 30);
@@ -219,12 +220,28 @@ public class LedgerTransactionTests
     }
 
     [Fact]
+    public void CreateTransfer_AmountInOtherCurrency_ReturnsCurrencyMismatchError()
+    {
+        var from = CreateWalletAccount(100);
+        var to = CreateWalletAccount(0);
+
+        var result = LedgerTransaction.CreateTransfer(from, to, MoneyOf(30, "USD"), IdempotencyKey, UserId, Now);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(LedgerErrors.CurrencyMismatch, result.Error);
+        Assert.Equal(100, from.Balance);
+        Assert.Equal(0, to.Balance);
+    }
+
+    [Fact]
     public void CreateTransfer_NullAccount_Throws()
     {
         var to = CreateWalletAccount(0);
 
         Assert.Throws<ArgumentNullException>(() => Transfer(null!, to, 30));
         Assert.Throws<ArgumentNullException>(() => Transfer(to, null!, 30));
+        Assert.Throws<ArgumentNullException>(() =>
+            LedgerTransaction.CreateTransfer(to, to, null!, IdempotencyKey, UserId, Now));
     }
 
     [Fact]

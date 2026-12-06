@@ -44,12 +44,13 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         InitiatedBy = initiatedBy;
         CompletedAt = completedAt;
     }
-    public static Result<LedgerTransaction> CreateTransfer(Account from, Account to, long amount, string idempotencyKey, Guid initiatedBy, DateTimeOffset now)
+    public static Result<LedgerTransaction> CreateTransfer(Account from, Account to, Money amount, string idempotencyKey, Guid initiatedBy, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
+        ArgumentNullException.ThrowIfNull(amount);
 
-        if (amount <= 0)
+        if (amount.Amount <= 0)
         {
             return LedgerErrors.InvalidAmount;
         }
@@ -69,7 +70,7 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         {
             return LedgerErrors.SystemAccountNotAllowed;
         }
-        if (from.Currency != to.Currency)
+        if (from.Currency != to.Currency || amount.Currency != from.Currency)
         {
             return LedgerErrors.CurrencyMismatch;
         }
@@ -83,9 +84,9 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         {
             return result.Error;
         }
-        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Transfer, TransactionStatus.Completed, from.Currency, amount, idempotencyKey, initiatedBy, now);
-        transaction._entries.Add(Entry.Create(transaction.Id, from.Id, EntryDirection.Debit, amount));
-        transaction._entries.Add(Entry.Create(transaction.Id, to.Id, EntryDirection.Credit, amount));
+        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Transfer, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey, initiatedBy, now);
+        transaction._entries.Add(Entry.Create(transaction.Id, from.Id, EntryDirection.Debit, amount.Amount));
+        transaction._entries.Add(Entry.Create(transaction.Id, to.Id, EntryDirection.Credit, amount.Amount));
         transaction.EnsureBalanced();
         return transaction;
     }

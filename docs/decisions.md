@@ -16,6 +16,7 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Entries are immutable; mistakes are fixed with reversal transactions — keeps a full audit trail.
 - Account balance is a cached column updated atomically with entries; entries are the source of truth.
 - Money is `bigint` minor units everywhere (DB and domain) — integers are exact; decimal places only matter at input/output.
+- Domain operations take the `Money` value object (`Account.Apply`, `LedgerTransaction.CreateTransfer`), so an amount never travels without its currency and the currency is checked against the account; entities store `long` + currency code.
 - `ledger_transactions.amount` is the requested business amount, not the sum of entries — stays correct once fees add extra entries.
 - Named `LedgerTransaction`, not `Transaction` — avoids confusion with DB transactions and `System.Transactions`.
 

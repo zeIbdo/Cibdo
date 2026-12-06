@@ -1,4 +1,6 @@
-﻿using Cibdo.Domain.Common;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using Cibdo.Domain.Common;
 
 namespace Cibdo.Domain.Tiers;
 
@@ -18,31 +20,25 @@ public sealed class Tier : Entity<Guid>
     }
     public static Result<Tier> Create(string name)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (!TryNormalizeName(name, out var normalizedName))
         {
             return TierErrors.InvalidName;
         }
-        name = name.Trim();
-        if (name.Length > MaxNameLength)
-        {
-            return TierErrors.InvalidName;
-        }
-        return new Tier(Guid.CreateVersion7(), name);
+
+        return new Tier(Guid.CreateVersion7(), normalizedName);
     }
+
     public Result Rename(string newName)
     {
-        if (string.IsNullOrWhiteSpace(newName))
+        if (!TryNormalizeName(newName, out var normalizedName))
         {
             return TierErrors.InvalidName;
         }
-        newName = newName.Trim();
-        if (newName.Length > MaxNameLength)
-        {
-            return TierErrors.InvalidName;
-        }
-        Name = newName;
+
+        Name = normalizedName;
         return Result.Success();
     }
+
     public Result SetLimit(string currency, long maxPerTransfer, long dailyMax)
     {
         if (!CurrencyCodeRules.TryNormalize(currency, out var normalizedCurrency))
@@ -71,5 +67,23 @@ public sealed class Tier : Entity<Guid>
         }
         var existingLimit = Limits.FirstOrDefault(x=>x.Currency == normalizedCurrency);
         return existingLimit;
+    }
+
+    private static bool TryNormalizeName(string? name, [NotNullWhen(true)] out string? normalized)
+    {
+        normalized = null;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        var candidate = name.Trim();
+        if (candidate.Length > MaxNameLength)
+        {
+            return false;
+        }
+
+        normalized = candidate;
+        return true;
     }
 }

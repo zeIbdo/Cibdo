@@ -55,9 +55,16 @@ public sealed class Account : Entity<Guid>, IHasTimestamps
         return new Account(Guid.CreateVersion7(), null, code, normalizedCurrency, normalBalance);
     }
 
-    public Result Apply(EntryDirection direction, long amount)
+    public Result Apply(EntryDirection direction, Money amount)
     {
-        if (amount <= 0)
+        ArgumentNullException.ThrowIfNull(amount);
+
+        if (amount.Currency != Currency)
+        {
+            return AccountErrors.CurrencyMismatch;
+        }
+
+        if (amount.Amount <= 0)
         {
             return AccountErrors.InvalidAmount;
         }
@@ -68,16 +75,16 @@ public sealed class Account : Entity<Guid>, IHasTimestamps
 
         if (increases)
         {
-            Balance = checked(Balance + amount);
+            Balance = checked(Balance + amount.Amount);
             return Result.Success();
         }
 
-        if (Balance < amount)
+        if (Balance < amount.Amount)
         {
             return AccountErrors.InsufficientBalance;
         }
 
-        Balance -= amount;
+        Balance -= amount.Amount;
         return Result.Success();
     }
 }
