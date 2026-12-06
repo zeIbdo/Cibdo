@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cibdo.Infrastructure.Persistence;
 
-public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
+public sealed class ApplicationDbContext : DbContext, IApplicationDbContext, IUnitOfWork
 {
     public DbSet<Currency> Currencies => Set<Currency>();
 

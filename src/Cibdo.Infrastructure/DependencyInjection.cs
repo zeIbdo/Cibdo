@@ -1,6 +1,10 @@
 ﻿using Cibdo.Application.Abstractions.Data;
+using Cibdo.Domain.Tiers;
+using Cibdo.Domain.Users;
+using Cibdo.Domain.Wallets;
 using Cibdo.Infrastructure.Persistence;
 using Cibdo.Infrastructure.Persistence.Interceptors;
+using Cibdo.Infrastructure.Persistence.Repositories;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +32,11 @@ public static class DependencyInjection
                 .AddInterceptors(serviceProvider.GetRequiredService<TimestampsInterceptor>()));
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IWalletRepository, WalletRepository>();
+        services.AddScoped<ITierRepository, TierRepository>();
 
         return services;
     }

@@ -1,0 +1,20 @@
+﻿using Cibdo.Domain.Tiers;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace Cibdo.Infrastructure.Persistence.Repositories;
+
+public sealed class TierRepository : ITierRepository
+{
+    private readonly ApplicationDbContext _dbContext;
+
+    public TierRepository(ApplicationDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public Task<Tier> GetDefaultAsync(CancellationToken cancellationToken = default) =>
+        _dbContext.Tiers
+            .Include(t => t.Limits)
+            .FirstAsync(t => t.Id == SeedData.StandardTierId, cancellationToken);
+}
