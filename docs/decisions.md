@@ -37,8 +37,8 @@ One line per decision and why. Add new ones at the bottom of their section.
 ## Architecture
 
 - Clean Architecture: Domain ← Application ← Infrastructure / Api.
-- CQRS with MediatR (or the source-generated Mediator library — decide on licensing).
-- No repositories: handlers use `IApplicationDbContext` — EF Core already is a repository and unit of work; queries bypass repositories in CQRS anyway.
+- CQRS with the source-generated `Mediator` library (martinothamar, MIT) instead of MediatR: no license key (MediatR 13+ is commercial with a free tier that needs a key), and handlers are discovered at build time, so a missing handler is a compile-time warning instead of a runtime error. Registered as Scoped because handlers use the scoped DbContext.
+- Repositories per aggregate root for commands (e.g. `IWalletRepository.GetByUserIdAsync`, `IAccountRepository.GetForUpdateAsync`), with `IUnitOfWork.SaveChangesAsync` to commit; no generic `IRepository<T>`. Reasons: the row-locking SQL lives in one place instead of every money handler, a repository always loads a whole aggregate (no forgotten `Include`), and handlers read as business steps without EF types. Reads (history, lists) skip repositories and query directly. Interfaces live in Domain next to their aggregate, implementations in Infrastructure.
 - Light DDD: rich entities, value objects (Money), aggregates (Currency, Tier+TierLimits, User, Wallet, Account, LedgerTransaction+Entries), domain errors. No strategic DDD — one bounded context.
 - Wallet and Account are separate aggregates, not one. System accounts (e.g. `cash-AZN`) belong to no wallet, and a transfer changes only two accounts: as its own aggregate, Account lets a transfer load and lock exactly the two rows it changes. As one Wallet+Accounts aggregate, every transfer would load all currency accounts of the wallet, and a USD transfer would block an unrelated AZN transfer of the same user. Rules that need both (a frozen wallet can't send, close only at zero balances) are checked in the handler, which loads both.
 - Domain folders grouped by aggregate (Users/, Wallets/, Ledger/...), shared building blocks in Common/.
