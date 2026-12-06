@@ -44,6 +44,8 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Error codes use `Area.Name` format (e.g. `Money.NegativeAmount`); `ErrorType` maps to HTTP status in the API layer.
 - Timestamps set by an EF SaveChanges interceptor using `TimeProvider`; `IHasTimestamps` is getter-only, entities use private setters.
 - Entities: private setters, private parameterless constructor for EF, static `Create` factory with validation.
+- Own `User` entity instead of ASP.NET Core `IdentityUser` — keeps Domain framework-free and keeps private setters; `PasswordHasher<T>` from Identity is used only for hashing.
+- Aggregates reference each other by Id only (e.g. `User.TierId`, `TierLimit.Currency`), no navigation properties across aggregates.
 
 ## Tooling
 
