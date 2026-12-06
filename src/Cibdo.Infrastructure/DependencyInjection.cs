@@ -1,7 +1,9 @@
-﻿using Cibdo.Application.Abstractions.Data;
+﻿using Cibdo.Application.Abstractions.Authentication;
+using Cibdo.Application.Abstractions.Data;
 using Cibdo.Domain.Tiers;
 using Cibdo.Domain.Users;
 using Cibdo.Domain.Wallets;
+using Cibdo.Infrastructure.Authentication;
 using Cibdo.Infrastructure.Persistence;
 using Cibdo.Infrastructure.Persistence.Interceptors;
 using Cibdo.Infrastructure.Persistence.Repositories;
@@ -37,6 +39,8 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IWalletRepository, WalletRepository>();
         services.AddScoped<ITierRepository, TierRepository>();
+
+        services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
 
         return services;
     }

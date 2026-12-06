@@ -47,6 +47,7 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Timestamps set by an EF SaveChanges interceptor using `TimeProvider`; `IHasTimestamps` is getter-only, entities use private setters.
 - Entities: private setters, private parameterless constructor for EF, static `Create` factory with validation.
 - Own `User` entity instead of ASP.NET Core `IdentityUser` — keeps Domain framework-free and keeps private setters; `PasswordHasher<T>` from Identity is used only for hashing.
+- Password hashing: ASP.NET Core Identity's `PasswordHasher` (PBKDF2-HMAC-SHA512) with the iteration count raised from the default 100,000 to OWASP's 210,000. Considered Argon2id (OWASP's first choice) but it needs a third-party package; Microsoft's hasher is maintained with the framework, and `IPasswordHasher` keeps a later switch to one class.
 - Aggregates reference each other by Id only (e.g. `User.TierId`, `TierLimit.Currency`), no navigation properties across aggregates.
 
 ## Tooling
