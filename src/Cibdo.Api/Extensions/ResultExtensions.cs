@@ -1,0 +1,32 @@
+﻿using Cibdo.Domain.Common;
+
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace Cibdo.Api.Extensions;
+
+public static class ResultExtensions
+{
+    public static ProblemHttpResult ToProblem(this Result result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        if (result.IsSuccess)
+        {
+            throw new InvalidOperationException("Cannot convert a successful result to a problem.");
+        }
+
+        var (statusCode, title) = result.Error.Type switch
+        {
+            ErrorType.Validation => (StatusCodes.Status400BadRequest, "Bad Request"),
+            ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
+            ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
+            _ => (StatusCodes.Status500InternalServerError, "Server Error")
+        };
+
+        return TypedResults.Problem(
+            detail: result.Error.Description,
+            statusCode: statusCode,
+            title: title,
+            extensions: new Dictionary<string, object?> { ["code"] = result.Error.Code });
+    }
+}
