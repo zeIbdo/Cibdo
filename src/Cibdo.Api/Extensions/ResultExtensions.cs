@@ -23,10 +23,19 @@ public static class ResultExtensions
             _ => (StatusCodes.Status500InternalServerError, "Server Error")
         };
 
+        var extensions = new Dictionary<string, object?> { ["code"] = result.Error.Code };
+
+        if (result.Error is ValidationError validationError)
+        {
+            extensions["errors"] = validationError.Errors
+                .GroupBy(error => error.Code)
+                .ToDictionary(group => group.Key, group => group.Select(error => error.Description).ToArray());
+        }
+
         return TypedResults.Problem(
             detail: result.Error.Description,
             statusCode: statusCode,
             title: title,
-            extensions: new Dictionary<string, object?> { ["code"] = result.Error.Code });
+            extensions: extensions);
     }
 }

@@ -1,6 +1,6 @@
 ﻿namespace Cibdo.Domain.Common;
 
-public class Result
+public class Result : IFailureFactory<Result>
 {
     public bool IsSuccess { get; }
     public bool IsFailure => !IsSuccess;
@@ -21,9 +21,11 @@ public class Result
     public static Result<TValue> Success<TValue>(TValue value) => new(value, true, Error.None);
     public static Result<TValue> Failure<TValue>(Error error) => new(default,false, error);
     public static implicit operator Result(Error error) => Failure(error);
+
+    static Result IFailureFactory<Result>.CreateFailure(Error error) => Failure(error);
 }
 
-public sealed class Result<TValue> : Result
+public sealed class Result<TValue> : Result, IFailureFactory<Result<TValue>>
 {
     private readonly TValue? _value;
     internal Result(TValue? value, bool isSuccess, Error error) : base(isSuccess, error)
@@ -33,4 +35,6 @@ public sealed class Result<TValue> : Result
     public TValue Value => IsSuccess ? _value! : throw new InvalidOperationException("Cannot read the value of a failed result.");
     public static implicit operator Result<TValue>(TValue value) => Success<TValue>(value);
     public static implicit operator Result<TValue>(Error error) => Failure<TValue>(error);
+
+    static Result<TValue> IFailureFactory<Result<TValue>>.CreateFailure(Error error) => Failure<TValue>(error);
 }
