@@ -11,6 +11,8 @@ public sealed class User : Entity<Guid>, IHasTimestamps
     public const int MinUsernameLength = 3;
     public const int MaxEmailLength = 254;
     public const int MaxPhoneLength = 20;
+    public const int MaxFailedLoginAttempts = 5;
+    public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? UpdatedAt { get; private set; }
     public string Username { get; private set; }
@@ -20,6 +22,8 @@ public sealed class User : Entity<Guid>, IHasTimestamps
     public Guid TierId { get; private set; }
     public UserRole Role { get; private set; }
     public UserStatus Status { get; private set; }
+    public int FailedLoginAttempts { get; private set; }
+    public DateTimeOffset? LockedUntil { get; private set; }
     private User()
     {
         Username = null!;
@@ -102,6 +106,25 @@ public sealed class User : Entity<Guid>, IHasTimestamps
         PasswordHash = passwordHash;
         return Result.Success();
     }
+    public bool IsLockedOut(DateTimeOffset now) => LockedUntil > now;
+
+    public void RecordFailedLogin(DateTimeOffset now)
+    {
+        FailedLoginAttempts++;
+
+        if (FailedLoginAttempts >= MaxFailedLoginAttempts)
+        {
+            LockedUntil = now + LockoutDuration;
+            FailedLoginAttempts = 0;
+        }
+    }
+
+    public void RecordSuccessfulLogin()
+    {
+        FailedLoginAttempts = 0;
+        LockedUntil = null;
+    }
+
     private static bool TryNormalizeUsername(string? username, [NotNullWhen(true)] out string? normalized)
     {
         normalized = null;
