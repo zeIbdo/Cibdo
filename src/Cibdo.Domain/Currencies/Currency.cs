@@ -9,9 +9,9 @@ public sealed class Currency : Entity<string>
     public bool IsActive { get; private set; }
     private Currency()
     {
-        
+
     }
-    private Currency(string code,short decimalPlaces):base(code)
+    private Currency(string code, short decimalPlaces) : base(code)
     {
         DecimalPlaces = decimalPlaces;
         IsActive = true;
@@ -22,11 +22,11 @@ public sealed class Currency : Entity<string>
         {
             return CurrencyErrors.InvalidCode;
         }
-        if(decimalPlaces<0 || decimalPlaces > 4)
+        if (decimalPlaces < 0 || decimalPlaces > 4)
         {
             return CurrencyErrors.InvalidDecimalPlaces;
         }
-        var currency = new Currency(normalizedCode,decimalPlaces);
+        var currency = new Currency(normalizedCode, decimalPlaces);
         return currency;
     }
     public Result Activate()

@@ -43,6 +43,6 @@ public sealed record Money
         {
             return MoneyErrors.CurrencyMismatch;
         }
-        return new Money(checked( Amount + otherMoney.Amount), Currency);
+        return new Money(checked(Amount + otherMoney.Amount), Currency);
     }
 }

@@ -19,7 +19,7 @@ public class Result : IFailureFactory<Result>
     public static Result Success() => new Result(true, Error.None);
     public static Result Failure(Error error) => new Result(false, error);
     public static Result<TValue> Success<TValue>(TValue value) => new(value, true, Error.None);
-    public static Result<TValue> Failure<TValue>(Error error) => new(default,false, error);
+    public static Result<TValue> Failure<TValue>(Error error) => new(default, false, error);
     public static implicit operator Result(Error error) => Failure(error);
 
     static Result IFailureFactory<Result>.CreateFailure(Error error) => Failure(error);

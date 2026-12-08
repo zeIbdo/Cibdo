@@ -53,8 +53,8 @@ public sealed class Tier : Entity<Guid>
             {
                 return Result.Failure(createResult.Error);
             }
-                _limits.Add(createResult.Value);
-                return Result.Success();
+            _limits.Add(createResult.Value);
+            return Result.Success();
         }
         return existingLimit.Update(maxPerTransfer, dailyMax);
     }
@@ -65,7 +65,7 @@ public sealed class Tier : Entity<Guid>
         {
             return null;
         }
-        var existingLimit = Limits.FirstOrDefault(x=>x.Currency == normalizedCurrency);
+        var existingLimit = Limits.FirstOrDefault(x => x.Currency == normalizedCurrency);
         return existingLimit;
     }
 

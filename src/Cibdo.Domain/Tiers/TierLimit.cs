@@ -17,12 +17,12 @@ public sealed class TierLimit
         TierId = tierId;
         Currency = currency;
         MaxPerTransfer = maxPerTransfer;
-        DailyMax = dailyMax; 
+        DailyMax = dailyMax;
     }
 
-    internal static Result<TierLimit> Create(Guid tierId,string currency, long maxPerTransfer, long dailyMax)
+    internal static Result<TierLimit> Create(Guid tierId, string currency, long maxPerTransfer, long dailyMax)
     {
-        if(maxPerTransfer<= 0 || dailyMax<=0)
+        if (maxPerTransfer <= 0 || dailyMax <= 0)
         {
             return TierErrors.InvalidLimitAmount;
         }
@@ -34,7 +34,7 @@ public sealed class TierLimit
         {
             return TierErrors.InvalidCurrency;
         }
-        return new TierLimit(tierId,normalizedCurrency, maxPerTransfer, dailyMax);
+        return new TierLimit(tierId, normalizedCurrency, maxPerTransfer, dailyMax);
     }
 
     internal Result Update(long maxPerTransfer, long dailyMax)
