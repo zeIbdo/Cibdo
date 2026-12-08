@@ -8,10 +8,17 @@ using Cibdo.Domain.Wallets;
 
 using Microsoft.EntityFrameworkCore;
 
+using Npgsql;
+
 namespace Cibdo.Infrastructure.Persistence;
 
 public sealed class ApplicationDbContext : DbContext, IUnitOfWork
 {
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options)
+    {
+    }
+
     public DbSet<Currency> Currencies => Set<Currency>();
 
     public DbSet<Tier> Tiers => Set<Tier>();
@@ -23,10 +30,22 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<LedgerTransaction> LedgerTransactions => Set<LedgerTransaction>();
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options):base(options)
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgresException)
+        {
+            throw new UniqueConstraintViolationException("A unique constraint was violated.", exception)
+            {
+                ConstraintName = postgresException.ConstraintName
+            };
+        }
     }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

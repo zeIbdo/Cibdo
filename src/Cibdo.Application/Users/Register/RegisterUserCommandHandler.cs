@@ -52,19 +52,10 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
 
         var user = userResult.Value;
 
-        if (await _userRepository.ExistsByUsernameAsync(user.Username, cancellationToken))
+        var uniqueness = await EnsureUniqueAsync(user, cancellationToken);
+        if (uniqueness.IsFailure)
         {
-            return UserErrors.UsernameTaken;
-        }
-
-        if (await _userRepository.ExistsByEmailAsync(user.Email, cancellationToken))
-        {
-            return UserErrors.EmailTaken;
-        }
-
-        if (user.Phone is not null && await _userRepository.ExistsByPhoneAsync(user.Phone, cancellationToken))
-        {
-            return UserErrors.PhoneTaken;
+            return uniqueness.Error;
         }
 
         var walletResult = Wallet.Create(user.Id);
@@ -85,8 +76,41 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
         _walletRepository.Add(wallet);
         _accountRepository.Add(accountResult.Value);
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintViolationException)
+        {
+            var recheck = await EnsureUniqueAsync(user, cancellationToken);
+            if (recheck.IsFailure)
+            {
+                return recheck.Error;
+            }
+
+            throw;
+        }
 
         return user.Id;
+    }
+
+    private async Task<Result> EnsureUniqueAsync(User user, CancellationToken cancellationToken)
+    {
+        if (await _userRepository.ExistsByUsernameAsync(user.Username, cancellationToken))
+        {
+            return UserErrors.UsernameTaken;
+        }
+
+        if (await _userRepository.ExistsByEmailAsync(user.Email, cancellationToken))
+        {
+            return UserErrors.EmailTaken;
+        }
+
+        if (user.Phone is not null && await _userRepository.ExistsByPhoneAsync(user.Phone, cancellationToken))
+        {
+            return UserErrors.PhoneTaken;
+        }
+
+        return Result.Success();
     }
 }
