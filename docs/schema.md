@@ -24,6 +24,8 @@
 | role | text | User, Admin |
 | status | text | Active, Suspended |
 | tier_id | uuid | FK → tiers, restrict |
+| failed_login_attempts | integer | default 0, ≥ 0; reset on successful login and when a lockout starts |
+| locked_until | timestamptz | nullable; login is refused until this time (set after 5 failed attempts, for 15 minutes) |
 | created_at | timestamptz | |
 | updated_at | timestamptz | nullable |
 
@@ -58,13 +60,14 @@
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
-| user_id | uuid | FK → users, cascade |
-| token_hash | text | unique |
-| family_id | uuid | same for every token in one rotation chain |
-| replaced_by_token_id | uuid | nullable, FK → refresh_tokens |
+| user_id | uuid | FK → users, cascade, indexed |
+| token_hash | text | unique; SHA-256 of the token, the raw token is never stored |
+| family_id | uuid | indexed; same for every token in one rotation chain (one login) |
+| replaced_by_token_id | uuid | nullable, unique, FK → refresh_tokens; the token this one was rotated into |
 | created_at | timestamptz | |
-| expires_at | timestamptz | |
-| revoked_at | timestamptz | nullable |
+| expires_at | timestamptz | > created_at |
+| used_at | timestamptz | nullable; when it was rotated. A used token showing up again means it was stolen: the whole family is revoked |
+| revoked_at | timestamptz | nullable; set by logout or reuse detection |
 
 ## wallets
 

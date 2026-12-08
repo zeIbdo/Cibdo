@@ -14,6 +14,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         {
             table.HasCheckConstraint("ck_users_role", SqlCheck.In<UserRole>("role"));
             table.HasCheckConstraint("ck_users_status", SqlCheck.In<UserStatus>("status"));
+            table.HasCheckConstraint("ck_users_failed_login_attempts_non_negative", "failed_login_attempts >= 0");
         });
 
         builder.HasKey(u => u.Id);

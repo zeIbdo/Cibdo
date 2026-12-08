@@ -18,6 +18,8 @@ public sealed class RefreshToken : Entity<Guid>, IHasCreatedAt
 
     public DateTimeOffset? RevokedAt { get; private set; }
 
+    public Guid? ReplacedByTokenId { get; private set; }
+
     private RefreshToken()
     {
         TokenHash = null!;
@@ -51,6 +53,7 @@ public sealed class RefreshToken : Entity<Guid>, IHasCreatedAt
         }
 
         UsedAt = now;
+        ReplacedByTokenId = successor.Value.Id;
         return successor;
     }
 

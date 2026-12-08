@@ -81,6 +81,7 @@ public class RefreshTokenTests
 
         var successor = result.Value;
         Assert.NotEqual(token.Id, successor.Id);
+        Assert.Equal(successor.Id, token.ReplacedByTokenId);
         Assert.Equal(token.FamilyId, successor.FamilyId);
         Assert.Equal(token.UserId, successor.UserId);
         Assert.Equal("hash-2", successor.TokenHash);
@@ -118,6 +119,7 @@ public class RefreshTokenTests
 
         Assert.Equal(RefreshTokenErrors.InvalidTokenHash, result.Error);
         Assert.Null(token.UsedAt);
+        Assert.Null(token.ReplacedByTokenId);
         Assert.True(token.IsActive(Now));
     }
 

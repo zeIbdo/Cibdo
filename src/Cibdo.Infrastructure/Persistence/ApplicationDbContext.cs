@@ -2,6 +2,7 @@
 using Cibdo.Domain.Accounts;
 using Cibdo.Domain.Currencies;
 using Cibdo.Domain.Ledger;
+using Cibdo.Domain.RefreshTokens;
 using Cibdo.Domain.Tiers;
 using Cibdo.Domain.Users;
 using Cibdo.Domain.Wallets;
@@ -30,6 +31,8 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<LedgerTransaction> LedgerTransactions => Set<LedgerTransaction>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
