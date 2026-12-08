@@ -49,14 +49,37 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Own `User` entity instead of ASP.NET Core `IdentityUser` — keeps Domain framework-free and keeps private setters; `PasswordHasher<T>` from Identity is used only for hashing.
 - Password hashing: ASP.NET Core Identity's `PasswordHasher` (PBKDF2-HMAC-SHA512) with the iteration count raised from the default 100,000 to OWASP's 210,000. Considered Argon2id (OWASP's first choice) but it needs a third-party package; Microsoft's hasher is maintained with the framework, and `IPasswordHasher` keeps a later switch to one class.
 - Aggregates reference each other by Id only (e.g. `User.TierId`, `TierLimit.Currency`), no navigation properties across aggregates.
+- Minimal APIs instead of controllers.
+- Errors leave the API as RFC 9457 ProblemDetails through one `ToProblem()` helper: `ErrorType` picks the status (Validation 400, NotFound 404, Conflict 409, anything else 500) and the error code goes into a `code` field. Validation errors also get an `errors` field grouped by property, built inside `ProblemHttpResult` so endpoints keep a single error result type.
+- Validation: FluentValidation validators run in a Mediator pipeline behavior before every handler, so all invalid fields come back in one 400. Failures are returned as a `Result` holding a `ValidationError`, not thrown as exceptions, so errors travel one way through the app. The behavior creates the typed failure through `IFailureFactory<T>`, a static abstract interface member, instead of reflection. Domain checks in `Create` methods stay as the last line of defense.
+- Password policy lives in the validator, not the domain, because the domain only ever sees the hash: 8 to 128 characters with an uppercase letter, a lowercase letter, a digit and a symbol. NIST's current guidance favors length over composition rules; the classic rules were chosen because users and banks in the region expect them.
+- Uniqueness: handlers check first (friendly errors), the unique indexes are the guarantee. Infrastructure turns Postgres error `23505` into `UniqueConstraintViolationException`, and the handler re-runs its checks to return the exact error. Mapping index names to errors was rejected because it puts database names into Application.
+- Application has no EF Core reference; only Infrastructure knows EF and Npgsql.
+- Mapping between requests, commands and responses is written by hand. A mapper library isn't worth it for small objects, and hand-written mapping breaks at compile time when a field is added.
+
+## Authentication
+
+- Login with username or email. Wrong username and wrong password return the same error, so the API doesn't reveal which accounts exist.
+- Lockout on `User`: 5 failed attempts lock the account for 15 minutes; a successful login resets the counter. The current time is passed in, so tests control it.
+- Access tokens: JWT, 15 minutes. Refresh tokens: 7 days.
+- Signing: RS256 with a JWKS endpoint (`/.well-known/jwks.json`) and a `kid` in every token. HS256 was considered and is fine when one service issues and verifies tokens; RS256 was chosen because other services can verify tokens with the public key alone and keys can rotate without logging users out. RS256 without a JWKS endpoint would add cost without the benefit.
+- Refresh tokens are random and stored only as SHA-256 hashes, so a database leak doesn't hand out working tokens. `RefreshToken.Rotate` marks the old token used, links it to its successor (`replaced_by_token_id`) and keeps the same family. Both `used_at` (when) and `replaced_by_token_id` (by which token) are stored for incident investigation.
+- Reuse detection: a used token presented again means it was stolen, so every token in its family is revoked. `Revoke` is idempotent and keeps the first revocation time.
+- Rate limiting on the authentication endpoints (protects against one attacker trying many accounts; lockout protects one account). Logout revokes a refresh token; logout everywhere revokes all of a user's tokens.
 
 ## Tooling
 
 - .NET 10 pinned via global.json; dotnet-ef as a local tool.
 - Central Package Management (Directory.Packages.props), shared settings in Directory.Build.props, warnings as errors, latest-recommended analyzers, .editorconfig enforced in build.
 - Postgres via Docker Compose; secrets in user-secrets and `.env` (gitignored).
-- Later: GitHub Actions CI, Testcontainers integration tests, Dockerfile for the API.
+- GitHub Actions CI on every push and pull request to `main`: `dotnet format --verify-no-changes`, Release build, tests, test results uploaded as an artifact.
+- Scalar (MIT) as the interactive API reference in development, on top of the built-in OpenAPI document.
+- DevOps roadmap, in order: Dockerfile for the API (multi-stage, non-root) added to Compose, `/health` endpoint, image published to GitHub Container Registry; Dependabot and CodeQL; Testcontainers integration tests in CI; observability with OpenTelemetry, Grafana, Prometheus and Seq; a real deployment with continuous delivery.
+- Kubernetes was considered and postponed: one API and one database don't need an orchestrator. It may be added at the very end as a learning exercise on a local `kind` cluster.
 
 ## Notes for later phases
+
+- Two-factor authentication with authenticator-app codes, after transfers work.
+- Security audit log (logins, failures, lockouts, token reuse), added together with Serilog.
 
 - EF configuration: `Currency.Code` is a computed alias of `Id` — call `builder.Ignore(c => c.Code)` and map `Id` to the `code` column.

@@ -4,6 +4,7 @@
 
 **A multi-currency digital wallet backend with a double-entry ledger at its core.**
 
+[![CI](https://github.com/zeIbdo/Cibdo/actions/workflows/ci.yml/badge.svg)](https://github.com/zeIbdo/Cibdo/actions/workflows/ci.yml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Clean Architecture](https://img.shields.io/badge/architecture-clean-2ea44f)](#architecture)
@@ -16,7 +17,7 @@ Cibdo lets users hold money in several currencies, send it to each other by user
 
 The design follows the way real payment companies build ledgers: Modern Treasury's ledger series, Square's Books, Stripe's Ledger, and Martin Fowler's accounting patterns. See [References](#references).
 
-> **Status:** active development. The domain model, ledger rules, persistence layer and user registration are in place and covered by unit tests. Authentication, the HTTP API and transfers come next. Track progress in the [Roadmap](#roadmap).
+> **Status:** active development. The domain model, ledger rules, persistence layer and the registration endpoint (with input validation and ProblemDetails errors) are in place, covered by unit tests and checked by CI on every push. Authentication is being built now; transfers come next. Track progress in the [Roadmap](#roadmap).
 
 ## Contents
 
@@ -24,6 +25,7 @@ The design follows the way real payment companies build ledgers: Modern Treasury
 - [Architecture](#architecture)
 - [Ledger design](#ledger-design)
 - [Correctness and concurrency](#correctness-and-concurrency)
+- [Authentication](#authentication)
 - [Engineering practices](#engineering-practices)
 - [Getting started](#getting-started)
 - [Project structure](#project-structure)
@@ -42,13 +44,21 @@ The design follows the way real payment companies build ledgers: Modern Treasury
 | Wallet lifecycle: active, frozen, closed | ✅ Done |
 | Tiers with per-currency transfer caps and daily limits | ✅ Done (model) |
 | Registration: user, wallet and AZN account created in one unit of work | ✅ Done |
+| `POST /api/users/register` with RFC 9457 ProblemDetails errors | ✅ Done |
+| Input validation pipeline (FluentValidation): every invalid field reported in one response | ✅ Done |
+| Password policy: 8 to 128 characters with uppercase, lowercase, digit and symbol | ✅ Done |
+| Concurrent duplicate registrations answered with 409, not 500 | ✅ Done |
 | Password hashing with PBKDF2-HMAC-SHA512 at 210,000 iterations (OWASP) | ✅ Done |
-| JWT access tokens with refresh token rotation and reuse detection | 🚧 Next |
+| Login lockout: 15 minutes after 5 failed attempts | 🚧 In progress |
+| JWT access tokens signed with RS256, public keys published as a JWKS | 🚧 In progress |
+| Refresh token rotation with reuse detection; only SHA-256 hashes stored | 🚧 In progress |
+| Rate limiting on authentication endpoints, logout and logout everywhere | 🚧 In progress |
 | Peer-to-peer transfers with row locking and idempotency keys | 📋 Planned |
 | Deposits and withdrawals through a simulated provider, confirmed by signed webhooks | 📋 Planned |
 | Transaction history with filters and pagination | 📋 Planned |
 | Admin and support tools: freeze wallets, reverse transfers, change tiers, audit log | 📋 Planned |
 | Transactional outbox for reliable events | 📋 Planned |
+| Two-factor authentication with authenticator apps | 📋 Post-v1 |
 | Fees, weekly and monthly limits, currency exchange | 📋 Post-v1 |
 
 ## Architecture
@@ -71,7 +81,8 @@ flowchart LR
 
 - **CQRS** with the source-generated [Mediator](https://github.com/martinothamar/Mediator) library. Handlers are discovered at compile time, so a missing handler shows up as a build warning, and with warnings as errors the build fails.
 - **Rich domain model.** Entities expose private setters and static `Create` factories that validate input. Aggregates reference each other by ID only.
-- **Result pattern** for expected failures. Handlers return `Result<T>` with typed errors such as `Money.NegativeAmount` or `Account.InsufficientBalance`; each `ErrorType` maps to an HTTP status code at the API edge. Exceptions mean bugs.
+- **Result pattern** for expected failures. Handlers return `Result<T>` with typed errors such as `Money.NegativeAmount` or `Account.InsufficientBalance`; each `ErrorType` maps to an HTTP status code at the API edge, and errors leave the API as RFC 9457 ProblemDetails with a machine-readable `code`. Exceptions mean bugs.
+- **Validation pipeline.** FluentValidation validators run in a Mediator pipeline behavior before every handler. A failure comes back as a `Result` holding a `ValidationError`, not as an exception, and leaves the API as a 400 with the errors grouped by field. The behavior creates the typed failure through a static abstract interface member (`IFailureFactory<T>`), the same pattern as .NET's `IParsable<T>`, so no reflection is involved.
 - **Repository per aggregate root** plus a unit of work for commands. The repository owns loading a whole aggregate and the row-locking SQL, so handlers read as business steps. Read queries (history, lists) bypass repositories and project straight from EF.
 - **Own `User` entity** instead of `IdentityUser`, so the domain stays framework-free. Only Identity's password hasher is used, behind an `IPasswordHasher` interface.
 
@@ -83,6 +94,7 @@ erDiagram
     CURRENCY ||--o{ TIER_LIMIT : "limit in"
     TIER ||--o{ USER : "assigned to"
     USER ||--|| WALLET : "owns"
+    USER ||--o{ REFRESH_TOKEN : "signs in with"
     WALLET ||--o{ ACCOUNT : "one per currency"
     CURRENCY ||--o{ ACCOUNT : "denominates"
     LEDGER_TRANSACTION ||--|{ ENTRY : "contains"
@@ -133,6 +145,17 @@ sequenceDiagram
 - **Read Committed isolation.** The row locks provide the safety, which avoids the generic retry handling Serializable would need.
 - **Idempotency keys** on every money-moving request, unique per user, so a retried request never moves money twice.
 - **Database constraints as a backstop:** `CHECK (balance >= 0)`, `CHECK` constraints on every enum column, unique keys on usernames, emails and provider references.
+- **Uniqueness races.** Registration checks usernames, emails and phone numbers up front for friendly errors, but the unique indexes are the real guarantee. When two requests race, Infrastructure translates Postgres error `23505` into an application-level exception (Application never references Npgsql), and the handler re-runs its checks to return the exact 409.
+
+## Authentication
+
+Being built now. The design:
+
+- **Login** by username or email. A wrong username and a wrong password return the same "invalid credentials" error, so the API never reveals which accounts exist.
+- **Lockout.** Five failed attempts lock the account for 15 minutes. The lock is checked before the password, and a successful login resets the counter.
+- **Access tokens** are JWTs valid for 15 minutes, signed with RS256. Only the API holds the private key. The public keys are published at `/.well-known/jwks.json`, and every token names its key in the `kid` header, so other services can verify tokens without the signing key and keys can rotate without logging anyone out.
+- **Refresh tokens** are random, valid for 7 days, and stored only as SHA-256 hashes. Each use rotates the token: the old one is marked used and points to its successor. All tokens from one login share a family, and if a used token is ever presented again, it was stolen, so the whole family is revoked.
+- **Rate limiting** on the authentication endpoints, plus logout and logout everywhere.
 
 ## Engineering practices
 
@@ -142,6 +165,8 @@ sequenceDiagram
 - UUID v7 primary keys generated in .NET, snake_case naming, enums stored as strings, an index on every foreign key
 - Timestamps set by an EF Core `SaveChanges` interceptor that uses `TimeProvider`, so tests can control the clock
 - Secrets kept out of the repo with user-secrets and a gitignored `.env`
+- GitHub Actions CI on every push and pull request: format check (`dotnet format --verify-no-changes`), Release build, tests
+- Interactive API reference with [Scalar](https://github.com/scalar/scalar) in development
 - Every design decision written down with its reason in [`docs/decisions.md`](docs/decisions.md)
 
 ## Getting started
@@ -166,8 +191,10 @@ dotnet user-secrets set "ConnectionStrings:Default" \
 
 dotnet tool restore
 dotnet ef database update --project src/Cibdo.Infrastructure --startup-project src/Cibdo.Api
-dotnet run --project src/Cibdo.Api
+dotnet run --project src/Cibdo.Api --launch-profile https
 ```
+
+Then open `https://localhost:7273/scalar` to browse and call the API.
 
 ### Test
 
@@ -175,17 +202,19 @@ dotnet run --project src/Cibdo.Api
 dotnet test
 ```
 
-Unit tests in `tests/Cibdo.UnitTests` cover the domain rules: money arithmetic, posting by normal balance, balanced transfers, wallet lifecycle, tier limits and user validation.
+Unit tests in `tests/Cibdo.UnitTests` cover the domain rules (money arithmetic, posting by normal balance, balanced transfers, wallet lifecycle, tier limits, user validation, login lockout, refresh token rotation), the registration validator and the validation pipeline behavior.
 
 ## Project structure
 
 ```
 Cibdo/
+├── .github/workflows/
+│   └── ci.yml                  format check, build and tests on every push
 ├── docs/
 │   ├── decisions.md            design decisions and the reasons behind them
 │   └── schema.md               tables, constraints and ledger flows
 ├── src/
-│   ├── Cibdo.Domain/           aggregates grouped by folder: Users, Wallets, Accounts, Ledger, Tiers, Currencies
+│   ├── Cibdo.Domain/           aggregates grouped by folder: Users, Wallets, Accounts, Ledger, Tiers, Currencies, RefreshTokens
 │   ├── Cibdo.Application/      use cases (commands and queries) and their handlers
 │   ├── Cibdo.Infrastructure/   DbContext, EF configurations, migrations, repositories, interceptors
 │   └── Cibdo.Api/              Minimal API host
@@ -204,17 +233,22 @@ Cibdo/
 - [x] Domain model: Currency, Tier, User, Wallet, Account, LedgerTransaction, Money
 - [x] EF Core mappings, seed data, initial migration
 - [x] User registration
-- [ ] Authentication: JWT with refresh token rotation
-- [ ] Endpoints for register, login, wallet and balances
+- [x] Register endpoint with validation pipeline and ProblemDetails errors
+- [x] GitHub Actions CI: format check, build, tests
+- [ ] Authentication: login with lockout, RS256 JWT with JWKS, refresh token rotation with reuse detection, rate limiting, logout (in progress)
+- [ ] Endpoints for wallet and balances
 - [ ] Peer-to-peer transfers with locking and idempotency
 - [ ] Transaction history with filters and pagination
 - [ ] Deposits and withdrawals via simulated provider and signed webhooks
-- [ ] Admin and support role, audit log
-- [ ] Integration tests with Testcontainers
-- [ ] GitHub Actions CI, Dockerfile for the API
+- [ ] Admin and support role, security audit log
+- [ ] Integration tests with Testcontainers, running in CI
+- [ ] Dockerfile for the API, health checks, image published to GitHub Container Registry
+- [ ] Dependabot and CodeQL
+- [ ] Observability: OpenTelemetry, Grafana, Prometheus, Seq
+- [ ] Deployment with continuous delivery
 - [ ] Transactional outbox, caching, SignalR notifications
 - [ ] Vanilla JS frontend
-- [ ] Post-v1: fees, weekly and monthly limits, currency exchange
+- [ ] Post-v1: two-factor authentication, fees, weekly and monthly limits, currency exchange
 
 ## References
 
@@ -235,9 +269,10 @@ Issues and pull requests are welcome. For anything bigger than a small fix, open
 
 Before you open a pull request:
 
-1. Run `dotnet build`. Analyzer warnings fail the build.
-2. Run `dotnet test`.
-3. If you change a design decision, update [`docs/decisions.md`](docs/decisions.md).
+1. Run `dotnet format`. CI rejects code that doesn't match `.editorconfig`.
+2. Run `dotnet build`. Analyzer warnings fail the build.
+3. Run `dotnet test`.
+4. If you change a design decision, update [`docs/decisions.md`](docs/decisions.md).
 
 ## License
 
