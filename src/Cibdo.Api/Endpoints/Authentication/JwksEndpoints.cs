@@ -1,6 +1,6 @@
-﻿using Cibdo.Infrastructure.Authentication;
+﻿using System.Globalization;
 
-using System.Globalization;
+using Cibdo.Infrastructure.Authentication;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
