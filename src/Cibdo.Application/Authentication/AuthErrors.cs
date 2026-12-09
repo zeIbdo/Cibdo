@@ -1,0 +1,14 @@
+﻿using Cibdo.Domain.Common;
+
+namespace Cibdo.Application.Authentication;
+
+public static class AuthErrors
+{
+    public static readonly Error InvalidCredentials = Error.Unauthorized(
+        "Auth.InvalidCredentials",
+        "The login or password is incorrect, or the account is temporarily locked. Try again later.");
+
+    public static readonly Error AccountSuspended = Error.Forbidden(
+        "Auth.AccountSuspended",
+        "This account is suspended.");
+}

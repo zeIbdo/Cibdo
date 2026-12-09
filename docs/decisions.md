@@ -59,7 +59,9 @@ One line per decision and why. Add new ones at the bottom of their section.
 
 ## Authentication
 
-- Login with username or email. Wrong username and wrong password return the same error, so the API doesn't reveal which accounts exist.
+- Login with username or email. An unknown user, a wrong password and a locked account all return the same 401 `Auth.InvalidCredentials` ("The login or password is incorrect, or the account is temporarily locked"), following OWASP ASVS V6.3.8: valid users must not be deducible from messages, status codes or response times. The password is always hashed, against a dummy hash for unknown users, so timing matches. Remaining difference: a wrong password on a real account also writes the failure counter, a few milliseconds against a hash of about a hundred; rate limiting further limits how much an attacker can measure. Considered a clear "account locked" message (friendlier) and rejected it because it confirms the account exists.
+- A suspended account gets 403 `Auth.AccountSuspended`, only after the correct password, because whoever knows the password already knows the account exists.
+- Login doesn't apply the registration password rules, only required and max 128 characters, so a future rule change never locks out existing users.
 - Lockout on `User`: 5 failed attempts lock the account for 15 minutes; a successful login resets the counter. The current time is passed in, so tests control it.
 - Access tokens: JWT, 15 minutes. Refresh tokens: 7 days.
 - Signing: RS256 with a JWKS endpoint (`/.well-known/jwks.json`) and a `kid` in every token. HS256 was considered and is fine when one service issues and verifies tokens; RS256 was chosen because other services can verify tokens with the public key alone and keys can rotate without logging users out. RS256 without a JWKS endpoint would add cost without the benefit.
@@ -68,7 +70,12 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Token validation accepts RS256 only (`ValidAlgorithms`), so tokens claiming `alg: none` or `alg: HS256` are rejected instead of trusting the header. Clock skew is 30 seconds instead of the default 5 minutes. Inbound claim mapping is off, so code reads `sub`, `unique_name` and `role` exactly as written in the token.
 - The JWKS endpoint (`/.well-known/jwks.json`) is anonymous, publishes only `kty`, `kid`, `use`, `alg`, `n` and `e` for every configured key, and is cacheable for 1 hour.
 - Key rotation is enforced in code, because verifiers may cache the JWKS for up to an hour: every key in `Jwt:Keys` has an optional `ActivatesAt`. A key is published in the JWKS as soon as it's configured, but only signs once `ActivatesAt` has passed, and the newest active key signs. `tools/GenerateSigningKey.cs` stores new keys straight into user-secrets (the private key is never printed), picks the next free slot, makes the first key active immediately and every later key active one cache period (1 hour) after it's added. Removing an old key stays manual, once every token it signed has expired; leaving it longer is harmless. Considered a manual `ActiveKeyId` switch, rejected because it relies on a person waiting out the cache period.
+- Token transport for the browser: the access token is returned in the JSON body and kept in memory by the SPA; the refresh token is set as a `__Secure-` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`, so it's only sent to the auth endpoints and JavaScript can't read it. Following the IETF draft "OAuth 2.0 for Browser-Based Applications": its strongest pattern, a Backend for Frontend where the browser holds no tokens, was considered and not chosen because the API also serves non-browser clients and HttpOnly already keeps the long-lived token out of reach of XSS. A body-based refresh option can be added if a mobile client appears.
 - Rate limiting on the authentication endpoints (protects against one attacker trying many accounts; lockout protects one account). Logout revokes a refresh token; logout everywhere revokes all of a user's tokens.
+
+## Frontend
+
+- React + TypeScript with Vite, in `web/` in the same repository. React is the most used and most wanted frontend framework (Stack Overflow 2025 and 2026); Angular (enterprise, heavier) and Blazor (stays in C#, far less demand) were considered. Same repository because one developer changes API and UI together, one link shows the whole product, and same-site deployment keeps the refresh cookie on `SameSite=Strict`. Replaces the earlier plan of vanilla JS.
 
 ## Tooling
 
@@ -84,6 +91,7 @@ One line per decision and why. Add new ones at the bottom of their section.
 
 - Two-factor authentication with authenticator-app codes, after transfers work.
 - Security audit log (logins, failures, lockouts, token reuse), added together with Serilog.
+- Refresh token in the response body as an option for non-browser clients (mobile apps), stored by them in the platform's secure storage (iOS Keychain, Android Keystore). Browsers keep the cookie.
 - Fully automatic signing key rotation: the app generates, encrypts and stores its own keys in the database and retires old ones on a schedule, the way ASP.NET Core Data Protection manages its key ring. Today the switchover is automatic but starting a rotation and removing old keys are manual.
 
 - EF configuration: `Currency.Code` is a computed alias of `Id` — call `builder.Ignore(c => c.Code)` and map `Id` to the `code` column.

@@ -34,6 +34,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapJwksEndpoint();
+app.MapAuthEndpoints();
 app.MapUserEndpoints();
 
 app.Run();

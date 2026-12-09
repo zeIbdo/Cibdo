@@ -151,10 +151,10 @@ sequenceDiagram
 
 Being built now. The design:
 
-- **Login** by username or email. A wrong username and a wrong password return the same "invalid credentials" error, so the API never reveals which accounts exist.
-- **Lockout.** Five failed attempts lock the account for 15 minutes. The lock is checked before the password, and a successful login resets the counter.
+- **Login** (`POST /api/auth/login`) by username or email. An unknown user, a wrong password and a locked account all get the same 401 with the same message, and the password is hashed in every case (against a dummy hash for unknown users), so neither the message, the status code nor the response time reveals which accounts exist (OWASP ASVS V6.3.8). A suspended account gets a 403, but only after the correct password.
+- **Lockout.** Five failed attempts lock the account for 15 minutes, and a successful login resets the counter.
 - **Access tokens** are JWTs valid for 15 minutes, signed with RS256. Only the API holds the private key. The public keys are published at `/.well-known/jwks.json`, and every token names its key in the `kid` header, so other services can verify tokens without the signing key. Rotation is one command: a new key is published immediately but only starts signing an hour later, after every cached copy of the key set has refreshed, so nobody gets logged out.
-- **Refresh tokens** are random, valid for 7 days, and stored only as SHA-256 hashes. Each use rotates the token: the old one is marked used and points to its successor. All tokens from one login share a family, and if a used token is ever presented again, it was stolen, so the whole family is revoked.
+- **Refresh tokens** are random, valid for 7 days, and stored only as SHA-256 hashes. The browser receives them in a `Secure`, `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/auth`, so JavaScript can never read them; the access token comes back in the response body and lives only in memory. Each use rotates the token: the old one is marked used and points to its successor. All tokens from one login share a family, and if a used token is ever presented again, it was stolen, so the whole family is revoked.
 - **Rate limiting** on the authentication endpoints, plus logout and logout everywhere.
 
 ## Engineering practices
@@ -249,7 +249,7 @@ Cibdo/
 - [ ] Observability: OpenTelemetry, Grafana, Prometheus, Seq
 - [ ] Deployment with continuous delivery
 - [ ] Transactional outbox, caching, SignalR notifications
-- [ ] Vanilla JS frontend
+- [ ] React + TypeScript frontend (Vite) in `web/`
 - [ ] Post-v1: two-factor authentication, fees, weekly and monthly limits, currency exchange
 
 ## References
