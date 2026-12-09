@@ -1,4 +1,6 @@
+using Cibdo.Api.Endpoints.Authentication;
 using Cibdo.Api.Endpoints.Users;
+using Cibdo.Api.Extensions;
 using Cibdo.Application;
 using Cibdo.Application.Abstractions.Behaviors;
 using Cibdo.Infrastructure;
@@ -11,6 +13,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication();
 builder.Services.AddMediator(options =>
 {
     options.ServiceLifetime = ServiceLifetime.Scoped;
@@ -27,6 +30,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapJwksEndpoint();
 app.MapUserEndpoints();
 
 app.Run();

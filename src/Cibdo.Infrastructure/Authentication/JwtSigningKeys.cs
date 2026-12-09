@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Buffers.Text;
+using System.Security.Cryptography;
 
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -15,6 +16,7 @@ public sealed class JwtSigningKeys : IDisposable
 
         var jwtOptions = options.Value;
         var keys = new List<RsaSecurityKey>();
+        var publicKeys = new List<PublicJsonWebKey>();
 
         foreach (var keyOptions in jwtOptions.Keys)
         {
@@ -22,9 +24,11 @@ public sealed class JwtSigningKeys : IDisposable
             _rsaInstances.Add(rsa);
             rsa.ImportPkcs8PrivateKey(Convert.FromBase64String(keyOptions.PrivateKey), out _);
             keys.Add(new RsaSecurityKey(rsa) { KeyId = keyOptions.Id });
+            publicKeys.Add(ToPublicJsonWebKey(keyOptions.Id, rsa.ExportParameters(includePrivateParameters: false)));
         }
 
         All = keys;
+        PublicKeys = publicKeys;
         Active = keys.Single(k => k.KeyId == jwtOptions.ActiveKeyId);
         SigningCredentials = new SigningCredentials(Active, SecurityAlgorithms.RsaSha256);
     }
@@ -35,6 +39,8 @@ public sealed class JwtSigningKeys : IDisposable
 
     public SigningCredentials SigningCredentials { get; }
 
+    public IReadOnlyList<PublicJsonWebKey> PublicKeys { get; }
+
     public void Dispose()
     {
         foreach (var rsa in _rsaInstances)
@@ -42,4 +48,12 @@ public sealed class JwtSigningKeys : IDisposable
             rsa.Dispose();
         }
     }
+
+    private static PublicJsonWebKey ToPublicJsonWebKey(string keyId, RSAParameters publicParameters) => new(
+        Kty: "RSA",
+        Kid: keyId,
+        Use: "sig",
+        Alg: SecurityAlgorithms.RsaSha256,
+        N: Base64Url.EncodeToString(publicParameters.Modulus),
+        E: Base64Url.EncodeToString(publicParameters.Exponent));
 }

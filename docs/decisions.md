@@ -65,6 +65,9 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Signing: RS256 with a JWKS endpoint (`/.well-known/jwks.json`) and a `kid` in every token. HS256 was considered and is fine when one service issues and verifies tokens; RS256 was chosen because other services can verify tokens with the public key alone and keys can rotate without logging users out. RS256 without a JWKS endpoint would add cost without the benefit.
 - Refresh tokens are random and stored only as SHA-256 hashes, so a database leak doesn't hand out working tokens. `RefreshToken.Rotate` marks the old token used, links it to its successor (`replaced_by_token_id`) and keeps the same family. Both `used_at` (when) and `replaced_by_token_id` (by which token) are stored for incident investigation.
 - Reuse detection: a used token presented again means it was stolen, so every token in its family is revoked. `Revoke` is idempotent and keeps the first revocation time.
+- Token validation accepts RS256 only (`ValidAlgorithms`), so tokens claiming `alg: none` or `alg: HS256` are rejected instead of trusting the header. Clock skew is 30 seconds instead of the default 5 minutes. Inbound claim mapping is off, so code reads `sub`, `unique_name` and `role` exactly as written in the token.
+- The JWKS endpoint (`/.well-known/jwks.json`) is anonymous, publishes only `kty`, `kid`, `use`, `alg`, `n` and `e` for every configured key, and is cacheable for 1 hour.
+- Key rotation order, because verifiers may cache the JWKS for up to an hour: 1) add the new key to `Jwt:Keys` without activating it, 2) wait at least the cache time, 3) switch `Jwt:ActiveKeyId`, 4) remove the old key once every token it signed has expired (15 minutes).
 - Rate limiting on the authentication endpoints (protects against one attacker trying many accounts; lockout protects one account). Logout revokes a refresh token; logout everywhere revokes all of a user's tokens.
 
 ## Tooling
