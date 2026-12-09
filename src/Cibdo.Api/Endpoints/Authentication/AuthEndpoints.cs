@@ -1,12 +1,17 @@
-﻿using Cibdo.Api.Extensions;
+﻿using System.Security.Claims;
+
+using Cibdo.Api.Extensions;
 using Cibdo.Application.Authentication;
 using Cibdo.Application.Authentication.Login;
+using Cibdo.Application.Authentication.Logout;
+using Cibdo.Application.Authentication.LogoutAll;
 using Cibdo.Application.Authentication.Refresh;
 using Cibdo.Domain.Common;
 
 using Mediator;
 
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Cibdo.Api.Endpoints.Authentication;
 
@@ -25,6 +30,14 @@ public static class AuthEndpoints
         group.MapPost("/refresh", RefreshAsync)
             .WithName("RefreshTokens")
             .AllowAnonymous();
+
+        group.MapPost("/logout", LogoutAsync)
+            .WithName("Logout")
+            .AllowAnonymous();
+
+        group.MapPost("/logout-all", LogoutAllAsync)
+            .WithName("LogoutAll")
+            .RequireAuthorization();
 
         return app;
     }
@@ -57,6 +70,36 @@ public static class AuthEndpoints
         var result = await sender.Send(new RefreshTokensCommand(refreshToken), cancellationToken);
 
         return result.IsFailure ? result.ToProblem() : IssueTokens(result.Value, httpContext);
+    }
+
+    private static async Task<NoContent> LogoutAsync(
+        ISender sender,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var refreshToken = httpContext.Request.Cookies[RefreshTokenCookie.Name];
+
+        await sender.Send(new LogoutCommand(refreshToken), cancellationToken);
+
+        RefreshTokenCookie.Delete(httpContext.Response);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult>> LogoutAllAsync(
+        ClaimsPrincipal user,
+        ISender sender,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        await sender.Send(new LogoutAllCommand(userId), cancellationToken);
+
+        RefreshTokenCookie.Delete(httpContext.Response);
+        return TypedResults.NoContent();
     }
 
     private static Ok<AccessTokenResponse> IssueTokens(AuthTokens tokens, HttpContext httpContext)

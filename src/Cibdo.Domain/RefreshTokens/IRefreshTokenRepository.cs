@@ -6,5 +6,7 @@ public interface IRefreshTokenRepository
 
     Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken = default);
 
+    Task RevokeAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken = default);
+
     void Add(RefreshToken refreshToken);
 }
