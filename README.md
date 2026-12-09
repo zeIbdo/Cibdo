@@ -80,7 +80,7 @@ flowchart LR
 ```
 
 - **CQRS** with the source-generated [Mediator](https://github.com/martinothamar/Mediator) library. Handlers are discovered at compile time, so a missing handler shows up as a build warning, and with warnings as errors the build fails.
-- **Rich domain model.** Entities expose private setters and static `Create` factories that validate input. Aggregates reference each other by ID only.
+- **Domain-Driven Design (tactical patterns).** Aggregates (User, Wallet, Account, LedgerTransaction with its entries, Tier with its limits, RefreshToken) protect their own rules: private setters, static `Create` factories that validate input, and methods like `Account.Apply` or `RefreshToken.Rotate` that refuse invalid state changes. `Money` is a value object. Aggregates reference each other by ID only, each aggregate root has its own repository, and expected failures are domain errors. Strategic DDD isn't applied, because the wallet is one bounded context.
 - **Result pattern** for expected failures. Handlers return `Result<T>` with typed errors such as `Money.NegativeAmount` or `Account.InsufficientBalance`; each `ErrorType` maps to an HTTP status code at the API edge, and errors leave the API as RFC 9457 ProblemDetails with a machine-readable `code`. Exceptions mean bugs.
 - **Validation pipeline.** FluentValidation validators run in a Mediator pipeline behavior before every handler. A failure comes back as a `Result` holding a `ValidationError`, not as an exception, and leaves the API as a 400 with the errors grouped by field. The behavior creates the typed failure through a static abstract interface member (`IFailureFactory<T>`), the same pattern as .NET's `IParsable<T>`, so no reflection is involved.
 - **Repository per aggregate root** plus a unit of work for commands. The repository owns loading a whole aggregate and the row-locking SQL, so handlers read as business steps. Read queries (history, lists) bypass repositories and project straight from EF.
@@ -188,6 +188,8 @@ docker compose up -d
 dotnet user-secrets set "ConnectionStrings:Default" \
   "Host=localhost;Port=5432;Database=<db>;Username=<user>;Password=<password>" \
   --project src/Cibdo.Api
+
+dotnet run tools/GenerateSigningKey.cs   # creates a JWT signing key and prints the user-secrets commands to store it; run them
 
 dotnet tool restore
 dotnet ef database update --project src/Cibdo.Infrastructure --startup-project src/Cibdo.Api

@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cibdo.Domain\Cibdo.Domain.csproj" />
     <ProjectReference Include="..\..\src\Cibdo.Application\Cibdo.Application.csproj" />
+    <ProjectReference Include="..\..\src\Cibdo.Infrastructure\Cibdo.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
