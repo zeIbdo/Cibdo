@@ -9,4 +9,7 @@
     <Project Path="tests/Cibdo.IntegrationTests/Cibdo.IntegrationTests.csproj" />
     <Project Path="tests/Cibdo.UnitTests/Cibdo.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <File Path="tools/GenerateSigningKey.cs" />
+  </Folder>
 </Solution>

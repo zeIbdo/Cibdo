@@ -8,6 +8,13 @@ public sealed class JwtOptionsValidator : IValidateOptions<JwtOptions>
 {
     public const int MinimumKeySizeInBits = 2048;
 
+    private readonly TimeProvider _timeProvider;
+
+    public JwtOptionsValidator(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
+
     public ValidateOptionsResult Validate(string? name, JwtOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -34,6 +41,11 @@ public sealed class JwtOptionsValidator : IValidateOptions<JwtOptions>
             failures.Add("Jwt:RefreshTokenLifetime must be positive.");
         }
 
+        if (options.JwksCacheDuration <= TimeSpan.Zero)
+        {
+            failures.Add("Jwt:JwksCacheDuration must be positive.");
+        }
+
         if (options.Keys.Count == 0)
         {
             failures.Add("Jwt:Keys is empty. Generate a key with: dotnet run tools/GenerateSigningKey.cs");
@@ -57,9 +69,10 @@ public sealed class JwtOptionsValidator : IValidateOptions<JwtOptions>
             failures.Add("Key IDs in Jwt:Keys must be unique.");
         }
 
-        if (!options.Keys.Any(k => k.Id == options.ActiveKeyId))
+        var now = _timeProvider.GetUtcNow();
+        if (!options.Keys.Any(k => (k.ActivatesAt ?? DateTimeOffset.MinValue) <= now))
         {
-            failures.Add($"Jwt:ActiveKeyId '{options.ActiveKeyId}' doesn't match any key in Jwt:Keys.");
+            failures.Add("No key in Jwt:Keys is active yet, so nothing can sign tokens. At least one key needs an ActivatesAt in the past.");
         }
 
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;

@@ -12,7 +12,7 @@ public sealed class JwtOptions
 
     public TimeSpan RefreshTokenLifetime { get; init; }
 
-    public string ActiveKeyId { get; init; } = string.Empty;
+    public TimeSpan JwksCacheDuration { get; init; }
 
     public IReadOnlyList<JwtSigningKeyOptions> Keys { get; init; } = [];
 }
@@ -22,4 +22,6 @@ public sealed class JwtSigningKeyOptions
     public string Id { get; init; } = string.Empty;
 
     public string PrivateKey { get; init; } = string.Empty;
+
+    public DateTimeOffset? ActivatesAt { get; init; }
 }

@@ -47,7 +47,7 @@ public sealed class JwtTokenService : ITokenService
             IssuedAt = now.UtcDateTime,
             NotBefore = now.UtcDateTime,
             Expires = expiresAt.UtcDateTime,
-            SigningCredentials = _signingKeys.SigningCredentials,
+            SigningCredentials = _signingKeys.GetSigningCredentials(now),
             Claims = new Dictionary<string, object>
             {
                 [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),

@@ -9,6 +9,8 @@ namespace Cibdo.UnitTests.Infrastructure.Authentication;
 
 public class JwtSigningKeysTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+
     [Fact]
     public void PublicKeys_ContainOnlyPublicFields()
     {
@@ -22,12 +24,12 @@ public class JwtSigningKeysTests
     }
 
     [Fact]
-    public void PublicKeys_DescribeTheActiveKey()
+    public void PublicKeys_DescribeTheConfiguredKey()
     {
         using var signingKeys = new JwtSigningKeys(Options.Create(JwtTestKeys.ValidOptions(keyId: "cibdo-test-key")));
 
         var publicKey = Assert.Single(signingKeys.PublicKeys);
-        var expected = signingKeys.Active.Rsa.ExportParameters(includePrivateParameters: false);
+        var expected = signingKeys.All[0].Rsa.ExportParameters(includePrivateParameters: false);
 
         Assert.Equal("cibdo-test-key", publicKey.Kid);
         Assert.Equal("RSA", publicKey.Kty);
@@ -38,7 +40,7 @@ public class JwtSigningKeysTests
     }
 
     [Fact]
-    public void Rotation_PublishesEveryKeyButSignsWithTheActiveOne()
+    public void Rotation_PendingKeyIsPublishedButOnlySignsAfterActivation()
     {
         var options = new JwtOptions
         {
@@ -46,11 +48,10 @@ public class JwtSigningKeysTests
             Audience = "cibdo-api",
             AccessTokenLifetime = TimeSpan.FromMinutes(15),
             RefreshTokenLifetime = TimeSpan.FromDays(7),
-            ActiveKeyId = "new-key",
             Keys =
             [
                 new JwtSigningKeyOptions { Id = "old-key", PrivateKey = JwtTestKeys.NewPrivateKey() },
-                new JwtSigningKeyOptions { Id = "new-key", PrivateKey = JwtTestKeys.NewPrivateKey() }
+                new JwtSigningKeyOptions { Id = "new-key", PrivateKey = JwtTestKeys.NewPrivateKey(), ActivatesAt = Now.AddHours(1) }
             ]
         };
 
@@ -58,7 +59,25 @@ public class JwtSigningKeysTests
 
         string[] expectedKeyIds = ["old-key", "new-key"];
         Assert.Equal(expectedKeyIds, signingKeys.PublicKeys.Select(k => k.Kid));
-        Assert.Equal("new-key", signingKeys.Active.KeyId);
-        Assert.Equal("new-key", signingKeys.SigningCredentials.Key.KeyId);
+        Assert.Equal("old-key", signingKeys.GetSigningCredentials(Now).Key.KeyId);
+        Assert.Equal("old-key", signingKeys.GetSigningCredentials(Now.AddMinutes(59)).Key.KeyId);
+        Assert.Equal("new-key", signingKeys.GetSigningCredentials(Now.AddHours(1)).Key.KeyId);
+    }
+
+    [Fact]
+    public void GetSigningCredentials_NoKeyActiveYet_Throws()
+    {
+        var options = new JwtOptions
+        {
+            Issuer = "cibdo",
+            Audience = "cibdo-api",
+            AccessTokenLifetime = TimeSpan.FromMinutes(15),
+            RefreshTokenLifetime = TimeSpan.FromDays(7),
+            Keys = [new JwtSigningKeyOptions { Id = "future", PrivateKey = JwtTestKeys.NewPrivateKey(), ActivatesAt = Now.AddHours(1) }]
+        };
+
+        using var signingKeys = new JwtSigningKeys(Options.Create(options));
+
+        Assert.Throws<InvalidOperationException>(() => signingKeys.GetSigningCredentials(Now));
     }
 }

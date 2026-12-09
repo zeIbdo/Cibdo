@@ -18,7 +18,7 @@ internal static class JwtTestKeys
         Audience = "cibdo-api",
         AccessTokenLifetime = TimeSpan.FromMinutes(15),
         RefreshTokenLifetime = TimeSpan.FromDays(7),
-        ActiveKeyId = keyId,
+        JwksCacheDuration = TimeSpan.FromHours(1),
         Keys = [new JwtSigningKeyOptions { Id = keyId, PrivateKey = NewPrivateKey() }]
     };
 }

@@ -65,7 +65,7 @@ public sealed class JwtTokenServiceTests : IDisposable
     public async Task CreateAccessToken_SignatureVerifiesWithPublicKeyOnly()
     {
         var token = _service.CreateAccessToken(_user).Token;
-        var publicKey = new RsaSecurityKey(_signingKeys.Active.Rsa.ExportParameters(includePrivateParameters: false))
+        var publicKey = new RsaSecurityKey(_signingKeys.All[0].Rsa.ExportParameters(includePrivateParameters: false))
         {
             KeyId = "cibdo-test-key"
         };
@@ -124,16 +124,4 @@ public sealed class JwtTokenServiceTests : IDisposable
         IssuerSigningKey = key,
         ValidateLifetime = false
     };
-
-    private sealed class FixedTimeProvider : TimeProvider
-    {
-        private readonly DateTimeOffset _now;
-
-        public FixedTimeProvider(DateTimeOffset now)
-        {
-            _now = now;
-        }
-
-        public override DateTimeOffset GetUtcNow() => _now;
-    }
 }

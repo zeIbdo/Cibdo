@@ -67,7 +67,7 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Reuse detection: a used token presented again means it was stolen, so every token in its family is revoked. `Revoke` is idempotent and keeps the first revocation time.
 - Token validation accepts RS256 only (`ValidAlgorithms`), so tokens claiming `alg: none` or `alg: HS256` are rejected instead of trusting the header. Clock skew is 30 seconds instead of the default 5 minutes. Inbound claim mapping is off, so code reads `sub`, `unique_name` and `role` exactly as written in the token.
 - The JWKS endpoint (`/.well-known/jwks.json`) is anonymous, publishes only `kty`, `kid`, `use`, `alg`, `n` and `e` for every configured key, and is cacheable for 1 hour.
-- Key rotation order, because verifiers may cache the JWKS for up to an hour: 1) add the new key to `Jwt:Keys` without activating it, 2) wait at least the cache time, 3) switch `Jwt:ActiveKeyId`, 4) remove the old key once every token it signed has expired (15 minutes).
+- Key rotation is enforced in code, because verifiers may cache the JWKS for up to an hour: every key in `Jwt:Keys` has an optional `ActivatesAt`. A key is published in the JWKS as soon as it's configured, but only signs once `ActivatesAt` has passed, and the newest active key signs. `tools/GenerateSigningKey.cs` stores new keys straight into user-secrets (the private key is never printed), picks the next free slot, makes the first key active immediately and every later key active one cache period (1 hour) after it's added. Removing an old key stays manual, once every token it signed has expired; leaving it longer is harmless. Considered a manual `ActiveKeyId` switch, rejected because it relies on a person waiting out the cache period.
 - Rate limiting on the authentication endpoints (protects against one attacker trying many accounts; lockout protects one account). Logout revokes a refresh token; logout everywhere revokes all of a user's tokens.
 
 ## Tooling
@@ -84,5 +84,6 @@ One line per decision and why. Add new ones at the bottom of their section.
 
 - Two-factor authentication with authenticator-app codes, after transfers work.
 - Security audit log (logins, failures, lockouts, token reuse), added together with Serilog.
+- Fully automatic signing key rotation: the app generates, encrypts and stores its own keys in the database and retires old ones on a schedule, the way ASP.NET Core Data Protection manages its key ring. Today the switchover is automatic but starting a rotation and removing old keys are manual.
 
 - EF configuration: `Currency.Code` is a computed alias of `Id` — call `builder.Ignore(c => c.Code)` and map `Id` to the `code` column.

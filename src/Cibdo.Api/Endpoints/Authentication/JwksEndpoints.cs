@@ -1,14 +1,15 @@
 ﻿using Cibdo.Infrastructure.Authentication;
 
+using System.Globalization;
+
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
 
 namespace Cibdo.Api.Endpoints.Authentication;
 
 public static class JwksEndpoints
 {
     public const string Route = "/.well-known/jwks.json";
-
-    private const string CacheControl = "public, max-age=3600";
 
     public static IEndpointRouteBuilder MapJwksEndpoint(this IEndpointRouteBuilder app)
     {
@@ -22,9 +23,13 @@ public static class JwksEndpoints
         return app;
     }
 
-    private static Ok<JsonWebKeySetResponse> GetJwks(JwtSigningKeys signingKeys, HttpContext httpContext)
+    private static Ok<JsonWebKeySetResponse> GetJwks(
+        JwtSigningKeys signingKeys,
+        IOptions<JwtOptions> jwtOptions,
+        HttpContext httpContext)
     {
-        httpContext.Response.Headers.CacheControl = CacheControl;
+        var maxAgeSeconds = (int)jwtOptions.Value.JwksCacheDuration.TotalSeconds;
+        httpContext.Response.Headers.CacheControl = $"public, max-age={maxAgeSeconds.ToString(CultureInfo.InvariantCulture)}";
 
         return TypedResults.Ok(new JsonWebKeySetResponse(signingKeys.PublicKeys));
     }

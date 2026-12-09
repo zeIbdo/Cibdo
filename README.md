@@ -153,7 +153,7 @@ Being built now. The design:
 
 - **Login** by username or email. A wrong username and a wrong password return the same "invalid credentials" error, so the API never reveals which accounts exist.
 - **Lockout.** Five failed attempts lock the account for 15 minutes. The lock is checked before the password, and a successful login resets the counter.
-- **Access tokens** are JWTs valid for 15 minutes, signed with RS256. Only the API holds the private key. The public keys are published at `/.well-known/jwks.json`, and every token names its key in the `kid` header, so other services can verify tokens without the signing key and keys can rotate without logging anyone out.
+- **Access tokens** are JWTs valid for 15 minutes, signed with RS256. Only the API holds the private key. The public keys are published at `/.well-known/jwks.json`, and every token names its key in the `kid` header, so other services can verify tokens without the signing key. Rotation is one command: a new key is published immediately but only starts signing an hour later, after every cached copy of the key set has refreshed, so nobody gets logged out.
 - **Refresh tokens** are random, valid for 7 days, and stored only as SHA-256 hashes. Each use rotates the token: the old one is marked used and points to its successor. All tokens from one login share a family, and if a used token is ever presented again, it was stolen, so the whole family is revoked.
 - **Rate limiting** on the authentication endpoints, plus logout and logout everywhere.
 
@@ -189,7 +189,7 @@ dotnet user-secrets set "ConnectionStrings:Default" \
   "Host=localhost;Port=5432;Database=<db>;Username=<user>;Password=<password>" \
   --project src/Cibdo.Api
 
-dotnet run tools/GenerateSigningKey.cs   # creates a JWT signing key and prints the user-secrets commands to store it; run them
+dotnet run tools/GenerateSigningKey.cs   # creates a JWT signing key and stores it in user-secrets
 
 dotnet tool restore
 dotnet ef database update --project src/Cibdo.Infrastructure --startup-project src/Cibdo.Api
