@@ -40,6 +40,10 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            throw new ConcurrencyConflictException("The row was changed by another request.", exception);
+        }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgresException)
         {
             throw new UniqueConstraintViolationException("A unique constraint was violated.", exception)

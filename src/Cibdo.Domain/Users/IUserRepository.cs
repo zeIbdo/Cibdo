@@ -8,6 +8,8 @@ public interface IUserRepository
 
     Task<bool> ExistsByPhoneAsync(string phone, CancellationToken cancellationToken = default);
 
+    Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<User?> GetByUsernameOrEmailAsync(string usernameOrEmail, CancellationToken cancellationToken = default);
 
     void Add(User user);

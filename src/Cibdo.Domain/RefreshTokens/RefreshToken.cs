@@ -4,6 +4,8 @@ namespace Cibdo.Domain.RefreshTokens;
 
 public sealed class RefreshToken : Entity<Guid>, IHasCreatedAt
 {
+    public static readonly TimeSpan ReuseGracePeriod = TimeSpan.FromSeconds(30);
+
     public Guid UserId { get; private set; }
 
     public string TokenHash { get; private set; }
@@ -38,6 +40,8 @@ public sealed class RefreshToken : Entity<Guid>, IHasCreatedAt
         Create(userId, tokenHash, Guid.CreateVersion7(), now, lifetime);
 
     public bool IsActive(DateTimeOffset now) => UsedAt is null && RevokedAt is null && ExpiresAt > now;
+
+    public bool IsWithinReuseGracePeriod(DateTimeOffset now) => UsedAt is not null && now - UsedAt < ReuseGracePeriod;
 
     public Result<RefreshToken> Rotate(string newTokenHash, DateTimeOffset now, TimeSpan lifetime)
     {

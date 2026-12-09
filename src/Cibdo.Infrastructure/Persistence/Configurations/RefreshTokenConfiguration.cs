@@ -25,6 +25,8 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
 
         builder.HasIndex(t => t.FamilyId);
 
+        builder.Property<uint>("Version").IsRowVersion();
+
         builder.HasOne<RefreshToken>()
             .WithOne()
             .HasForeignKey<RefreshToken>(t => t.ReplacedByTokenId)

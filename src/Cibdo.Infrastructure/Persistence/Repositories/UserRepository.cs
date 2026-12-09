@@ -22,6 +22,9 @@ public sealed class UserRepository : IUserRepository
     public Task<bool> ExistsByPhoneAsync(string phone, CancellationToken cancellationToken = default) =>
         _dbContext.Users.AnyAsync(u => u.Phone == phone, cancellationToken);
 
+    public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _dbContext.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+
     public Task<User?> GetByUsernameOrEmailAsync(string usernameOrEmail, CancellationToken cancellationToken = default) =>
         _dbContext.Users.FirstOrDefaultAsync(
             u => u.Username == usernameOrEmail || u.Email == usernameOrEmail,

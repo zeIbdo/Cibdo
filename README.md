@@ -151,10 +151,11 @@ sequenceDiagram
 
 Being built now. The design:
 
-- **Login** (`POST /api/auth/login`) by username or email. An unknown user, a wrong password and a locked account all get the same 401 with the same message, and the password is hashed in every case (against a dummy hash for unknown users), so neither the message, the status code nor the response time reveals which accounts exist (OWASP ASVS V6.3.8). A suspended account gets a 403, but only after the correct password.
+- **Login** (`POST /api/auth/login`) by username or email. An unknown user, a wrong password and a locked account all get the same 401 with the same message, and the password is hashed in every case (against a dummy hash for unknown users), so neither the message, the status code nor the response time reveals which accounts exist (OWASP ASVS V6.3.8). A suspended account gets a 403, but only after the correct password. A successful login also revokes the session that browser already had, following OWASP's session fixation guidance.
 - **Lockout.** Five failed attempts lock the account for 15 minutes, and a successful login resets the counter.
 - **Access tokens** are JWTs valid for 15 minutes, signed with RS256. Only the API holds the private key. The public keys are published at `/.well-known/jwks.json`, and every token names its key in the `kid` header, so other services can verify tokens without the signing key. Rotation is one command: a new key is published immediately but only starts signing an hour later, after every cached copy of the key set has refreshed, so nobody gets logged out.
 - **Refresh tokens** are random, valid for 7 days, and stored only as SHA-256 hashes. The browser receives them in a `Secure`, `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/auth`, so JavaScript can never read them; the access token comes back in the response body and lives only in memory. Each use rotates the token: the old one is marked used and points to its successor. All tokens from one login share a family, and if a used token is ever presented again, it was stolen, so the whole family is revoked.
+- **Refresh** (`POST /api/auth/refresh`) reads the cookie, rotates the token and returns a new access token. Two tabs refreshing together don't log the user out: overlapping requests are caught by optimistic concurrency (Postgres `xmin`), and a token reused within 30 seconds only gets a 401 so the tab retries with the new cookie. Reuse after that revokes the family. A suspended user is cut off at their next refresh.
 - **Rate limiting** on the authentication endpoints, plus logout and logout everywhere.
 
 ## Engineering practices
@@ -237,7 +238,7 @@ Cibdo/
 - [x] User registration
 - [x] Register endpoint with validation pipeline and ProblemDetails errors
 - [x] GitHub Actions CI: format check, build, tests
-- [ ] Authentication: login with lockout, RS256 JWT with JWKS, refresh token rotation with reuse detection, rate limiting, logout (in progress)
+- [ ] Authentication: login with lockout, RS256 JWT with JWKS, refresh token rotation with reuse detection, rate limiting, logout, change password (in progress)
 - [ ] Endpoints for wallet and balances
 - [ ] Peer-to-peer transfers with locking and idempotency
 - [ ] Transaction history with filters and pagination

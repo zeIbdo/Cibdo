@@ -8,7 +8,7 @@ using Mediator;
 
 namespace Cibdo.Application.Authentication.Login;
 
-public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<LoginResult>>
+public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<AuthTokens>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -33,7 +33,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<L
         _timeProvider = timeProvider;
     }
 
-    public async ValueTask<Result<LoginResult>> Handle(LoginCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Result<AuthTokens>> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -62,6 +62,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<L
         }
 
         user.RecordSuccessfulLogin();
+        await RevokePreviousSessionAsync(command.PreviousRefreshToken, now, cancellationToken);
 
         var accessToken = _tokenService.CreateAccessToken(user);
         var generatedRefreshToken = _tokenService.CreateRefreshToken();
@@ -75,6 +76,22 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<L
         _refreshTokenRepository.Add(refreshTokenResult.Value);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new LoginResult(accessToken, generatedRefreshToken.Token, refreshTokenResult.Value.ExpiresAt);
+        return new AuthTokens(accessToken, generatedRefreshToken.Token, refreshTokenResult.Value.ExpiresAt);
+    }
+
+    private async Task RevokePreviousSessionAsync(string? previousRefreshToken, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(previousRefreshToken))
+        {
+            return;
+        }
+
+        var tokenHash = _tokenService.HashRefreshToken(previousRefreshToken);
+        var previousToken = await _refreshTokenRepository.GetByTokenHashAsync(tokenHash, cancellationToken);
+
+        if (previousToken is not null)
+        {
+            await _refreshTokenRepository.RevokeFamilyAsync(previousToken.FamilyId, now, cancellationToken);
+        }
     }
 }

@@ -155,4 +155,25 @@ public class RefreshTokenTests
 
         Assert.Equal(RefreshTokenErrors.NotActive, result.Error);
     }
+
+    [Fact]
+    public void IsWithinReuseGracePeriod_UnusedToken_ReturnsFalse()
+    {
+        var token = CreateToken();
+
+        Assert.False(token.IsWithinReuseGracePeriod(Now));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(29, true)]
+    [InlineData(30, false)]
+    [InlineData(600, false)]
+    public void IsWithinReuseGracePeriod_UsedToken_DependsOnTimeSinceUse(int secondsSinceUse, bool expected)
+    {
+        var token = CreateToken();
+        token.Rotate("hash-2", Now, Lifetime);
+
+        Assert.Equal(expected, token.IsWithinReuseGracePeriod(Now.AddSeconds(secondsSinceUse)));
+    }
 }

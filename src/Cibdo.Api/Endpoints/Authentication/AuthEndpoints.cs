@@ -1,5 +1,8 @@
 ﻿using Cibdo.Api.Extensions;
+using Cibdo.Application.Authentication;
 using Cibdo.Application.Authentication.Login;
+using Cibdo.Application.Authentication.Refresh;
+using Cibdo.Domain.Common;
 
 using Mediator;
 
@@ -19,6 +22,10 @@ public static class AuthEndpoints
             .WithName("Login")
             .AllowAnonymous();
 
+        group.MapPost("/refresh", RefreshAsync)
+            .WithName("RefreshTokens")
+            .AllowAnonymous();
+
         return app;
     }
 
@@ -28,16 +35,34 @@ public static class AuthEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new LoginCommand(request.Login, request.Password), cancellationToken);
+        var previousRefreshToken = httpContext.Request.Cookies[RefreshTokenCookie.Name];
+        var command = new LoginCommand(request.Login, request.Password, previousRefreshToken);
 
-        if (result.IsFailure)
+        var result = await sender.Send(command, cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : IssueTokens(result.Value, httpContext);
+    }
+
+    private static async Task<Results<Ok<AccessTokenResponse>, ProblemHttpResult>> RefreshAsync(
+        ISender sender,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var refreshToken = httpContext.Request.Cookies[RefreshTokenCookie.Name];
+        if (string.IsNullOrEmpty(refreshToken))
         {
-            return result.ToProblem();
+            return Result.Failure(AuthErrors.InvalidRefreshToken).ToProblem();
         }
 
-        var login = result.Value;
-        RefreshTokenCookie.Append(httpContext.Response, login.RefreshToken, login.RefreshTokenExpiresAt);
+        var result = await sender.Send(new RefreshTokensCommand(refreshToken), cancellationToken);
 
-        return TypedResults.Ok(new AccessTokenResponse(login.AccessToken.Token, login.AccessToken.ExpiresAt));
+        return result.IsFailure ? result.ToProblem() : IssueTokens(result.Value, httpContext);
+    }
+
+    private static Ok<AccessTokenResponse> IssueTokens(AuthTokens tokens, HttpContext httpContext)
+    {
+        RefreshTokenCookie.Append(httpContext.Response, tokens.RefreshToken, tokens.RefreshTokenExpiresAt);
+
+        return TypedResults.Ok(new AccessTokenResponse(tokens.AccessToken.Token, tokens.AccessToken.ExpiresAt));
     }
 }
