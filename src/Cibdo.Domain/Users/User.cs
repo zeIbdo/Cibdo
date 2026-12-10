@@ -39,8 +39,6 @@ public sealed class User : Entity<Guid>, IHasTimestamps
         Role = role;
         Status = status;
         TierId = tierId;
-        Role = UserRole.User;
-        Status = UserStatus.Active;
     }
     public static Result<User> Create(string username, string email, string passwordHash, Guid tierId, string? phone = null)
     {

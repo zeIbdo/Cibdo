@@ -22,8 +22,6 @@ public sealed class Entry : Entity<Guid>, IHasCreatedAt
         Amount = amount;
     }
 
-    // Only LedgerTransaction creates entries, after it has validated everything.
-    // Bad input here means a bug in the domain, so it throws instead of returning a Result.
     internal static Entry Create(Guid transactionId, Guid accountId, EntryDirection direction, long amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);

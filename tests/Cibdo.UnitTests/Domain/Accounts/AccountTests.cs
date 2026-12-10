@@ -230,11 +230,9 @@ public class AccountTests
         var ali = CreateWalletAccount();
         var vusal = Account.CreateForWallet(Guid.CreateVersion7(), "AZN").Value;
 
-        // Deposit 100 to Ali
         cash.Apply(EntryDirection.Debit, Azn(100));
         ali.Apply(EntryDirection.Credit, Azn(100));
 
-        // Ali sends 30 to Vusal
         ali.Apply(EntryDirection.Debit, Azn(30));
         vusal.Apply(EntryDirection.Credit, Azn(30));
 
