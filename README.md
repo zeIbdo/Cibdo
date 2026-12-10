@@ -157,7 +157,7 @@ Being built now. The design:
 - **Refresh tokens** are random, valid for 7 days, and stored only as SHA-256 hashes. The browser receives them in a `Secure`, `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/auth`, so JavaScript can never read them; the access token comes back in the response body and lives only in memory. Each use rotates the token: the old one is marked used and points to its successor. All tokens from one login share a family, and if a used token is ever presented again, it was stolen, so the whole family is revoked.
 - **Refresh** (`POST /api/auth/refresh`) reads the cookie, rotates the token and returns a new access token. Two tabs refreshing together don't log the user out: overlapping requests are caught by optimistic concurrency (Postgres `xmin`), and a token reused within 30 seconds only gets a 401 so the tab retries with the new cookie. Reuse after that revokes the family. A suspended user is cut off at their next refresh.
 - **Logout** revokes the session on the server and deletes the cookie; **logout everywhere** revokes every session of the user. An access token already issued keeps working until it expires, at most 15 minutes, the standard trade-off of stateless JWTs.
-- **Rate limiting** on the authentication endpoints.
+- **Rate limiting** per client IP with sliding windows: 10 requests a minute for login and register, 30 for refresh and logout, 100 for everything else. Over the limit, the API returns 429 with `Retry-After`.
 
 ## Engineering practices
 

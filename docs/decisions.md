@@ -77,7 +77,8 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Logout (`POST /api/auth/logout`) revokes the family of the refresh token in the cookie and deletes the cookie, following OWASP ASVS (logout must invalidate the session server-side, not only in the browser). It needs no access token, because that may already be expired, and always returns 204, even without a cookie, so it is idempotent and reveals nothing.
 - Logout everywhere (`POST /api/auth/logout-all`) requires a valid access token and revokes every refresh token of the user in one set-based UPDATE.
 - After logout, an already issued access token keeps working until it expires (at most 15 minutes). This is the standard trade-off of stateless JWTs: revocation happens at the refresh boundary. A denylist checked on every request was considered and rejected because it adds a database lookup to every call.
-- Rate limiting on the authentication endpoints (protects against one attacker trying many accounts; lockout protects one account). Logout revokes a refresh token; logout everywhere revokes all of a user's tokens.
+- Rate limiting with ASP.NET Core's built-in middleware, partitioned by client IP, sliding windows of one minute in six segments: login and register 10 requests, refresh and logout 30 (open tabs refresh on their own), and a global 100 for every endpoint. Rejections return 429 with `Retry-After` and the usual ProblemDetails body (`RateLimit.Exceeded`), instead of the middleware's default 503. Lockout protects one account from many guesses; the per-IP limit protects many accounts from one source (password spraying). It does not stop attacks spread over thousands of residential IPs; MFA and breached-password checks are the answer there.
+- Rate limiting caveats: behind a reverse proxy every request carries the proxy's IP, so forwarded headers must be configured with the trusted proxies at deployment; counters live in memory per instance, so running several instances needs a shared store such as Redis.
 
 - Planned: change password (logs out every other device), after `GET /api/users/me`; to be researched before building.
 
@@ -96,6 +97,16 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Kubernetes was considered and postponed: one API and one database don't need an orchestrator. It may be added at the very end as a learning exercise on a local `kind` cluster.
 
 ## Notes for later phases
+
+Deferred on purpose and still required, not optional:
+
+- Change password (logs out every other device) and a breached-password check (Have I Been Pwned, k-anonymity range API) on register and change password, at the end of auth.
+- Forwarded headers with the trusted proxy list when the API is deployed behind a reverse proxy, so rate limiting sees real client IPs.
+- Redis-backed rate limiting if the API ever runs as more than one instance.
+- Cleanup job deleting expired refresh tokens.
+- Row versioning on `users` so concurrent failed logins can't undercount the lockout counter (with transfers, which need the same tooling).
+- Forgot password, email verification and an email to the owner when an account is locked, once email sending exists.
+- Integration tests (Testcontainers) for the login, refresh and logout handlers.
 
 - Two-factor authentication with authenticator-app codes, after transfers work.
 - Security audit log (logins, failures, lockouts, token reuse), added together with Serilog.

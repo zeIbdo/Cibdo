@@ -16,7 +16,8 @@ public static class UserEndpoints
         var group = app.MapGroup("/api/users").WithTags("Users");
 
         group.MapPost("/register", RegisterAsync)
-            .WithName("RegisterUser");
+            .WithName("RegisterUser")
+            .RequireRateLimiting(RateLimitingExtensions.AuthStrictPolicy);
 
         return app;
     }

@@ -25,19 +25,23 @@ public static class AuthEndpoints
 
         group.MapPost("/login", LoginAsync)
             .WithName("Login")
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitingExtensions.AuthStrictPolicy);
 
         group.MapPost("/refresh", RefreshAsync)
             .WithName("RefreshTokens")
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitingExtensions.AuthPolicy);
 
         group.MapPost("/logout", LogoutAsync)
             .WithName("Logout")
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitingExtensions.AuthPolicy);
 
         group.MapPost("/logout-all", LogoutAllAsync)
             .WithName("LogoutAll")
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .RequireRateLimiting(RateLimitingExtensions.AuthPolicy);
 
         return app;
     }
