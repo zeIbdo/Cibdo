@@ -26,6 +26,7 @@ public static class AuthenticationExtensions
                     ValidAudience = jwtOptions.Value.Audience,
                     IssuerSigningKeys = signingKeys.All,
                     ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+                    ValidTypes = [JwtTokenService.AccessTokenType],
                     ClockSkew = ClockSkew,
                     NameClaimType = JwtTokenService.UsernameClaim,
                     RoleClaimType = JwtTokenService.RoleClaim

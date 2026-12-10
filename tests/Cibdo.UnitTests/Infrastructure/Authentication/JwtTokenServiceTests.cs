@@ -33,6 +33,7 @@ public sealed class JwtTokenServiceTests : IDisposable
 
         Assert.Equal("cibdo-test-key", token.Kid);
         Assert.Equal("RS256", token.Alg);
+        Assert.Equal("at+jwt", token.Typ);
         Assert.Equal(_user.Id.ToString(), token.Subject);
         Assert.Equal("ali", token.GetClaim(JwtTokenService.UsernameClaim).Value);
         Assert.Equal("User", token.GetClaim(JwtTokenService.RoleClaim).Value);

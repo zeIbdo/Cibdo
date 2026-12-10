@@ -13,6 +13,8 @@ namespace Cibdo.Infrastructure.Authentication;
 
 public sealed class JwtTokenService : ITokenService
 {
+    public const string AccessTokenType = "at+jwt";
+
     public const string UsernameClaim = "preferred_username";
 
     public const string RoleClaim = "role";
@@ -44,6 +46,7 @@ public sealed class JwtTokenService : ITokenService
 
         var descriptor = new SecurityTokenDescriptor
         {
+            TokenType = AccessTokenType,
             Issuer = _options.Issuer,
             Audience = _options.Audience,
             IssuedAt = now.UtcDateTime,
