@@ -25,4 +25,6 @@ public static class UserErrors
     public static readonly Error AlreadySuspended = Error.Conflict("User.AlreadySuspended", "This user is already suspended.");
 
     public static readonly Error AlreadyActive = Error.Conflict("User.AlreadyActive", "This user is already active.");
+
+    public static readonly Error NotFound = Error.NotFound("User.NotFound", "The user was not found.");
 }

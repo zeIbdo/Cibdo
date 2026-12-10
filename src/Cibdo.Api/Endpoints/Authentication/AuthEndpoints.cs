@@ -11,7 +11,6 @@ using Cibdo.Domain.Common;
 using Mediator;
 
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Cibdo.Api.Endpoints.Authentication;
 
@@ -95,7 +94,7 @@ public static class AuthEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(user.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        if (user.GetUserId() is not { } userId)
         {
             return TypedResults.Unauthorized();
         }

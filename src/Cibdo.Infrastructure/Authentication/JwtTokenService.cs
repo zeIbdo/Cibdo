@@ -13,6 +13,8 @@ namespace Cibdo.Infrastructure.Authentication;
 
 public sealed class JwtTokenService : ITokenService
 {
+    public const string UsernameClaim = "preferred_username";
+
     public const string RoleClaim = "role";
 
     private const int RefreshTokenSizeInBytes = 32;
@@ -51,7 +53,7 @@ public sealed class JwtTokenService : ITokenService
             Claims = new Dictionary<string, object>
             {
                 [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),
-                [JwtRegisteredClaimNames.UniqueName] = user.Username,
+                [UsernameClaim] = user.Username,
                 [RoleClaim] = user.Role.ToString(),
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString()
             }

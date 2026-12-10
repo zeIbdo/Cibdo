@@ -1,4 +1,7 @@
-﻿using Cibdo.Api.Extensions;
+﻿using System.Security.Claims;
+
+using Cibdo.Api.Extensions;
+using Cibdo.Application.Users.GetCurrentUser;
 using Cibdo.Application.Users.Register;
 
 using Mediator;
@@ -19,6 +22,10 @@ public static class UserEndpoints
             .WithName("RegisterUser")
             .RequireRateLimiting(RateLimitingExtensions.AuthStrictPolicy);
 
+        group.MapGet("/me", GetCurrentUserAsync)
+            .WithName("GetCurrentUser")
+            .RequireAuthorization();
+
         return app;
     }
 
@@ -37,5 +44,20 @@ public static class UserEndpoints
         }
 
         return TypedResults.Created($"/api/users/{result.Value}", new RegisterUserResponse(result.Value));
+    }
+
+    private static async Task<Results<Ok<CurrentUserResponse>, UnauthorizedHttpResult, ProblemHttpResult>> GetCurrentUserAsync(
+        ClaimsPrincipal user,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await sender.Send(new GetCurrentUserQuery(userId), cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.Ok(result.Value);
     }
 }

@@ -2,7 +2,6 @@
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Cibdo.Api.Extensions;
@@ -28,7 +27,7 @@ public static class AuthenticationExtensions
                     IssuerSigningKeys = signingKeys.All,
                     ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
                     ClockSkew = ClockSkew,
-                    NameClaimType = JwtRegisteredClaimNames.UniqueName,
+                    NameClaimType = JwtTokenService.UsernameClaim,
                     RoleClaimType = JwtTokenService.RoleClaim
                 };
             });

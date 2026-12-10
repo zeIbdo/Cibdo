@@ -1,6 +1,7 @@
 using Cibdo.Api.Endpoints.Authentication;
 using Cibdo.Api.Endpoints.Users;
 using Cibdo.Api.Extensions;
+using Cibdo.Api.OpenApi;
 using Cibdo.Application;
 using Cibdo.Application.Abstractions.Behaviors;
 using Cibdo.Infrastructure;
@@ -9,7 +10,11 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<BearerSecurityRequirementTransformer>();
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -39,7 +44,7 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapScalarApiReference(options => options.AddPreferredSecuritySchemes(BearerSecuritySchemeTransformer.SchemeName));
 }
 
 app.MapJwksEndpoint();
