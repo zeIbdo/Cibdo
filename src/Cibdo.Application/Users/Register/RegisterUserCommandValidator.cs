@@ -1,4 +1,5 @@
-﻿using Cibdo.Domain.Users;
+﻿using Cibdo.Application.Abstractions.Validation;
+using Cibdo.Domain.Users;
 
 using FluentValidation;
 
@@ -6,9 +7,6 @@ namespace Cibdo.Application.Users.Register;
 
 public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUserCommand>
 {
-    public const int MinPasswordLength = 8;
-    public const int MaxPasswordLength = 128;
-
     public RegisterUserCommandValidator()
     {
         RuleFor(c => c.Username)
@@ -22,13 +20,7 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
             .MaximumLength(User.MaxEmailLength)
             .EmailAddress();
 
-        RuleFor(c => c.Password)
-            .NotEmpty()
-            .Length(MinPasswordLength, MaxPasswordLength)
-            .Matches("[A-Z]").WithMessage("Password must contain an uppercase letter.")
-            .Matches("[a-z]").WithMessage("Password must contain a lowercase letter.")
-            .Matches("[0-9]").WithMessage("Password must contain a digit.")
-            .Matches("[^a-zA-Z0-9]").WithMessage("Password must contain a symbol.");
+        RuleFor(c => c.Password).Password();
 
         RuleFor(c => c.Phone)
             .Matches(@"^\+(?:[ -]?[0-9]){8,15}$")

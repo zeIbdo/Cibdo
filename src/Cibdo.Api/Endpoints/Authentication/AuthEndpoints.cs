@@ -2,6 +2,7 @@
 
 using Cibdo.Api.Extensions;
 using Cibdo.Application.Authentication;
+using Cibdo.Application.Authentication.ChangePassword;
 using Cibdo.Application.Authentication.Login;
 using Cibdo.Application.Authentication.Logout;
 using Cibdo.Application.Authentication.LogoutAll;
@@ -41,6 +42,11 @@ public static class AuthEndpoints
             .WithName("LogoutAll")
             .RequireAuthorization()
             .RequireRateLimiting(RateLimitingExtensions.AuthPolicy);
+
+        group.MapPost("/change-password", ChangePasswordAsync)
+            .WithName("ChangePassword")
+            .RequireAuthorization()
+            .RequireRateLimiting(RateLimitingExtensions.AuthStrictPolicy);
 
         return app;
     }
@@ -103,6 +109,24 @@ public static class AuthEndpoints
 
         RefreshTokenCookie.Delete(httpContext.Response);
         return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<AccessTokenResponse>, UnauthorizedHttpResult, ProblemHttpResult>> ChangePasswordAsync(
+        ChangePasswordRequest request,
+        ClaimsPrincipal user,
+        ISender sender,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var command = new ChangePasswordCommand(userId, request.CurrentPassword, request.NewPassword);
+        var result = await sender.Send(command, cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : IssueTokens(result.Value, httpContext);
     }
 
     private static Ok<AccessTokenResponse> IssueTokens(AuthTokens tokens, HttpContext httpContext)

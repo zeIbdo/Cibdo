@@ -1,4 +1,5 @@
-﻿using Cibdo.Application.Users.Register;
+﻿using Cibdo.Application.Abstractions.Validation;
+using Cibdo.Application.Users.Register;
 
 using FluentValidation.TestHelper;
 
@@ -62,7 +63,7 @@ public class RegisterUserCommandValidatorTests
     [Fact]
     public void Validate_PasswordTooLong_HasPasswordError()
     {
-        var password = "Aa1!" + new string('a', RegisterUserCommandValidator.MaxPasswordLength);
+        var password = "Aa1!" + new string('a', PasswordRules.MaxLength);
 
         var result = _validator.TestValidate(ValidCommand() with { Password = password });
 

@@ -12,6 +12,10 @@ public static class AuthErrors
         "Auth.InvalidRefreshToken",
         "The session has expired. Log in again.");
 
+    public static readonly Error InvalidCurrentPassword = Error.Validation(
+        "Auth.InvalidCurrentPassword",
+        "The current password is incorrect, or there were too many attempts. Try again later.");
+
     public static readonly Error AccountSuspended = Error.Forbidden(
         "Auth.AccountSuspended",
         "This account is suspended.");

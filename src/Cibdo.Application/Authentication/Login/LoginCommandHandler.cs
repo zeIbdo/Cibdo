@@ -14,6 +14,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
+    private readonly SessionIssuer _sessionIssuer;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
@@ -22,6 +23,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
+        SessionIssuer sessionIssuer,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
@@ -29,6 +31,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
         _refreshTokenRepository = refreshTokenRepository;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
+        _sessionIssuer = sessionIssuer;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
     }
@@ -42,14 +45,14 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
 
         var user = await _userRepository.GetByUsernameOrEmailAsync(login, cancellationToken);
 
-        var passwordMatches = _passwordHasher.Verify(command.Password, user?.PasswordHash);
+        var verification = _passwordHasher.Verify(command.Password, user?.PasswordHash);
 
         if (user is null || user.IsLockedOut(now))
         {
             return AuthErrors.InvalidCredentials;
         }
 
-        if (!passwordMatches)
+        if (verification == PasswordVerification.Failed)
         {
             user.RecordFailedLogin(now);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -61,22 +64,27 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
             return AuthErrors.AccountSuspended;
         }
 
+        if (verification == PasswordVerification.SuccessRehashNeeded)
+        {
+            var rehashResult = user.ChangePasswordHash(_passwordHasher.Hash(command.Password));
+            if (rehashResult.IsFailure)
+            {
+                return rehashResult.Error;
+            }
+        }
+
         user.RecordSuccessfulLogin();
         await RevokePreviousSessionAsync(command.PreviousRefreshToken, now, cancellationToken);
 
-        var accessToken = _tokenService.CreateAccessToken(user);
-        var generatedRefreshToken = _tokenService.CreateRefreshToken();
-
-        var refreshTokenResult = RefreshToken.Create(user.Id, generatedRefreshToken.Hash, now, _tokenService.RefreshTokenLifetime);
-        if (refreshTokenResult.IsFailure)
+        var tokensResult = _sessionIssuer.Issue(user, now);
+        if (tokensResult.IsFailure)
         {
-            return refreshTokenResult.Error;
+            return tokensResult.Error;
         }
 
-        _refreshTokenRepository.Add(refreshTokenResult.Value);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new AuthTokens(accessToken, generatedRefreshToken.Token, refreshTokenResult.Value.ExpiresAt);
+        return tokensResult;
     }
 
     private async Task RevokePreviousSessionAsync(string? previousRefreshToken, DateTimeOffset now, CancellationToken cancellationToken)

@@ -1,4 +1,4 @@
-﻿using Cibdo.Application.Users.Register;
+﻿using Cibdo.Application.Abstractions.Validation;
 using Cibdo.Domain.Users;
 
 using FluentValidation;
@@ -15,6 +15,6 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
 
         RuleFor(c => c.Password)
             .NotEmpty()
-            .MaximumLength(RegisterUserCommandValidator.MaxPasswordLength);
+            .MaximumLength(PasswordRules.MaxLength);
     }
 }

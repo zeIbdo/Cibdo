@@ -21,11 +21,20 @@ public sealed class IdentityPasswordHasher : IPasswordHasher
 
     public string Hash(string password) => _hasher.HashPassword(user: null!, password);
 
-    public bool Verify(string password, string? passwordHash)
+    public PasswordVerification Verify(string password, string? passwordHash)
     {
-        var matches = _hasher.VerifyHashedPassword(user: null!, passwordHash ?? _dummyHash.Value, password)
-            != PasswordVerificationResult.Failed;
+        var result = _hasher.VerifyHashedPassword(user: null!, passwordHash ?? _dummyHash.Value, password);
 
-        return passwordHash is not null && matches;
+        if (passwordHash is null)
+        {
+            return PasswordVerification.Failed;
+        }
+
+        return result switch
+        {
+            PasswordVerificationResult.Success => PasswordVerification.Success,
+            PasswordVerificationResult.SuccessRehashNeeded => PasswordVerification.SuccessRehashNeeded,
+            _ => PasswordVerification.Failed
+        };
     }
 }
