@@ -17,4 +17,6 @@ public static class AccountErrors
         "The amount's currency doesn't match the account's currency.");
 
     public static readonly Error InsufficientBalance = Error.Conflict("Account.InsufficientBalance", "The account balance is too low for this operation.");
+
+    public static readonly Error AlreadyExists = Error.Conflict("Account.AlreadyExists", "You already have an account in this currency.");
 }

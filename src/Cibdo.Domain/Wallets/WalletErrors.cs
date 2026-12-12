@@ -13,4 +13,8 @@ public static class WalletErrors
     public static readonly Error AlreadyClosed = Error.Conflict("Wallet.AlreadyClosed", "This wallet is already closed.");
 
     public static readonly Error Closed = Error.Conflict("Wallet.Closed", "This wallet is closed and can't be changed.");
+
+    public static readonly Error NotFound = Error.NotFound("Wallet.NotFound", "The wallet was not found.");
+
+    public static readonly Error NotActive = Error.Conflict("Wallet.NotActive", "This wallet is frozen or closed.");
 }

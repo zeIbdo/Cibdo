@@ -1,5 +1,7 @@
 using Cibdo.Api.Endpoints.Authentication;
+using Cibdo.Api.Endpoints.Currencies;
 using Cibdo.Api.Endpoints.Users;
+using Cibdo.Api.Endpoints.Wallets;
 using Cibdo.Api.Extensions;
 using Cibdo.Api.OpenApi;
 using Cibdo.Application;
@@ -50,5 +52,7 @@ if (app.Environment.IsDevelopment())
 app.MapJwksEndpoint();
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
+app.MapWalletEndpoints();
+app.MapCurrencyEndpoints();
 
 app.Run();

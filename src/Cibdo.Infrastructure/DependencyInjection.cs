@@ -1,6 +1,9 @@
 ﻿using Cibdo.Application.Abstractions.Authentication;
 using Cibdo.Application.Abstractions.Data;
+using Cibdo.Application.Currencies;
+using Cibdo.Application.Wallets;
 using Cibdo.Domain.Accounts;
+using Cibdo.Domain.Currencies;
 using Cibdo.Domain.RefreshTokens;
 using Cibdo.Domain.Tiers;
 using Cibdo.Domain.Users;
@@ -8,6 +11,7 @@ using Cibdo.Domain.Wallets;
 using Cibdo.Infrastructure.Authentication;
 using Cibdo.Infrastructure.Persistence;
 using Cibdo.Infrastructure.Persistence.Interceptors;
+using Cibdo.Infrastructure.Persistence.Queries;
 using Cibdo.Infrastructure.Persistence.Repositories;
 
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +47,10 @@ public static class DependencyInjection
         services.AddScoped<ITierRepository, TierRepository>();
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ICurrencyRepository, CurrencyRepository>();
+
+        services.AddScoped<IWalletQueries, WalletQueries>();
+        services.AddScoped<ICurrencyQueries, CurrencyQueries>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddHttpClient<IPwnedPasswordChecker, HaveIBeenPwnedPasswordChecker>(client =>

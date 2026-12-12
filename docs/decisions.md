@@ -39,6 +39,7 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Clean Architecture: Domain ← Application ← Infrastructure / Api.
 - CQRS with the source-generated `Mediator` library (martinothamar, MIT) instead of MediatR: no license key (MediatR 13+ is commercial with a free tier that needs a key), and handlers are discovered at build time, so a missing handler is a compile-time warning instead of a runtime error. Registered as Scoped because handlers use the scoped DbContext.
 - Repositories per aggregate root for commands (e.g. `IWalletRepository.GetByUserIdAsync`, `IAccountRepository.GetForUpdateAsync`), with `IUnitOfWork.SaveChangesAsync` to commit; no generic `IRepository<T>`. Reasons: the row-locking SQL lives in one place instead of every money handler, a repository always loads a whole aggregate (no forgotten `Include`), and handlers read as business steps without EF types. Reads (history, lists) skip repositories and query directly. Interfaces live in Domain next to their aggregate, implementations in Infrastructure.
+- Read side: Application defines read interfaces per area (`IWalletQueries`, `ICurrencyQueries`) that return response records; Infrastructure implements them with `AsNoTracking()` and a `Select` projection, so each read is one SQL query with only the columns the response needs. Repositories stay on the command side, where whole tracked aggregates are needed. Considered reusing repositories for reads (they load full tracked aggregates and can't serve screens that span aggregates, such as history) and Dapper (a second data-access library; to be reconsidered at transaction history, the heaviest read).
 - Light DDD: rich entities, value objects (Money), aggregates (Currency, Tier+TierLimits, User, Wallet, Account, LedgerTransaction+Entries), domain errors. No strategic DDD — one bounded context.
 - Wallet and Account are separate aggregates, not one. System accounts (e.g. `cash-AZN`) belong to no wallet, and a transfer changes only two accounts: as its own aggregate, Account lets a transfer load and lock exactly the two rows it changes. As one Wallet+Accounts aggregate, every transfer would load all currency accounts of the wallet, and a USD transfer would block an unrelated AZN transfer of the same user. Rules that need both (a frozen wallet can't send, close only at zero balances) are checked in the handler, which loads both.
 - Domain folders grouped by aggregate (Users/, Wallets/, Ledger/...), shared building blocks in Common/.
@@ -85,6 +86,12 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Rate limiting caveats: behind a reverse proxy every request carries the proxy's IP, so forwarded headers must be configured with the trusted proxies at deployment; counters live in memory per instance, so running several instances needs a shared store such as Redis.
 
 - Planned: change password (logs out every other device), after `GET /api/users/me`; to be researched before building.
+
+## Wallets
+
+- `GET /api/wallets/me` returns the wallet id, its status and its accounts (id, currency, balance), ordered by currency.
+- Amounts in JSON are integers in minor units (12550 is 125.50 AZN), like Stripe, Adyen and Square and the same form the database stores, so nothing is ever rounded; transfers will accept amounts the same way. Clients format them with each currency's decimal places from `GET /api/currencies`, which is public reference data. Decimal strings (PayPal style) were considered and rejected to avoid converting back and forth.
+- An account in another currency is opened automatically the first time money arrives in that currency (with transfers and deposits) or manually with `POST /api/wallets/me/accounts`, the way Wise lets users open balance accounts. The currency must exist and be active (400 `Currency.NotSupported`), the wallet must be active (409 `Wallet.NotActive`), and a wallet has one account per currency (409 `Account.AlreadyExists`; the unique index on wallet and currency is the guarantee when two requests race).
 
 ## Frontend
 
