@@ -393,6 +393,9 @@ csharp_style_prefer_primary_constructors = false:suggestion
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
 
+[tests/Cibdo.UnitTests/**.cs]
+dotnet_diagnostic.xUnit1051.severity = suggestion
+
 # EF Core migrations are generated code: analyzers and style rules skip them
 [src/Cibdo.Infrastructure/Persistence/Migrations/**.cs]
 generated_code = true
