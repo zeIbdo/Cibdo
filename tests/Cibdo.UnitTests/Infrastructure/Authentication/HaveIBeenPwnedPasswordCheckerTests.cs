@@ -97,6 +97,8 @@ public sealed class HaveIBeenPwnedPasswordCheckerTests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             LastRequest = request;
             return _respond(request);
         }
