@@ -1,4 +1,5 @@
-﻿using Cibdo.Application.Abstractions.Validation;
+﻿using Cibdo.Application.Abstractions.Authentication;
+using Cibdo.Application.Abstractions.Validation;
 using Cibdo.Domain.Users;
 
 using FluentValidation;
@@ -7,7 +8,7 @@ namespace Cibdo.Application.Users.Register;
 
 public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUserCommand>
 {
-    public RegisterUserCommandValidator()
+    public RegisterUserCommandValidator(IPwnedPasswordChecker pwnedPasswordChecker)
     {
         RuleFor(c => c.Username)
             .NotEmpty()
@@ -20,7 +21,9 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
             .MaximumLength(User.MaxEmailLength)
             .EmailAddress();
 
-        RuleFor(c => c.Password).Password();
+        RuleFor(c => c.Password)
+            .Password()
+            .DependentRules(() => RuleFor(c => c.Password).NotPwned(pwnedPasswordChecker));
 
         RuleFor(c => c.Phone)
             .Matches(@"^\+(?:[ -]?[0-9]){8,15}$")

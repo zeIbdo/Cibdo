@@ -45,6 +45,11 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+        services.AddHttpClient<IPwnedPasswordChecker, HaveIBeenPwnedPasswordChecker>(client =>
+        {
+            client.BaseAddress = HaveIBeenPwnedPasswordChecker.BaseAddress;
+            client.Timeout = HaveIBeenPwnedPasswordChecker.Timeout;
+        });
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
