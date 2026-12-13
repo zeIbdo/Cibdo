@@ -6,6 +6,7 @@ namespace Cibdo.Domain.Ledger;
 public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
 {
     public const int MaxIdempotencyKeyLength = 100;
+    public const int MaxNoteLength = 140;
     private readonly List<Entry> _entries = [];
     public IReadOnlyCollection<Entry> Entries => _entries.AsReadOnly();
     public DateTimeOffset CreatedAt { get; private set; }
@@ -18,6 +19,7 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
     public string? ProviderReference { get; private set; }
     public Guid? ReversesTransactionId { get; private set; }
     public string? FailureCode { get; private set; }
+    public string? Note { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
 
     private LedgerTransaction()
@@ -34,7 +36,8 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         long amount,
         string idempotencyKey,
         Guid? initiatedBy,
-        DateTimeOffset? completedAt) : base(id)
+        DateTimeOffset? completedAt,
+        string? note) : base(id)
     {
         Type = type;
         Status = status;
@@ -43,8 +46,18 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         IdempotencyKey = idempotencyKey;
         InitiatedBy = initiatedBy;
         CompletedAt = completedAt;
+        Note = note;
     }
-    public static Result<LedgerTransaction> CreateTransfer(Account from, Account to, Money amount, string idempotencyKey, Guid initiatedBy, DateTimeOffset now)
+    public static string? NormalizeNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+    public static Result<LedgerTransaction> CreateTransfer(
+        Account from,
+        Account to,
+        Money amount,
+        string idempotencyKey,
+        Guid initiatedBy,
+        DateTimeOffset now,
+        string? note = null)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
@@ -61,6 +74,11 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         if (initiatedBy == Guid.Empty)
         {
             return LedgerErrors.InvalidInitiator;
+        }
+        var normalizedNote = NormalizeNote(note);
+        if (normalizedNote?.Length > MaxNoteLength)
+        {
+            return LedgerErrors.InvalidNote;
         }
         if (from == to)
         {
@@ -86,7 +104,7 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         }
         from.Apply(EntryDirection.Debit, amount);
         to.Apply(EntryDirection.Credit, amount);
-        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Transfer, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey, initiatedBy, now);
+        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Transfer, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey, initiatedBy, now, normalizedNote);
         transaction._entries.Add(Entry.Create(transaction.Id, from.Id, EntryDirection.Debit, amount.Amount));
         transaction._entries.Add(Entry.Create(transaction.Id, to.Id, EntryDirection.Credit, amount.Amount));
         transaction.EnsureBalanced();

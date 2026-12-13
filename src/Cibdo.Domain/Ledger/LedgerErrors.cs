@@ -15,4 +15,6 @@ public static class LedgerErrors
     public static readonly Error SystemAccountNotAllowed = Error.Validation("Ledger.SystemAccountNotAllowed", "Transfers are only allowed between wallet accounts.");
 
     public static readonly Error CurrencyMismatch = Error.Validation("Ledger.CurrencyMismatch", "Both accounts and the amount must use the same currency.");
+
+    public static readonly Error InvalidNote = Error.Validation("Ledger.InvalidNote", "A note can be at most 140 characters.");
 }

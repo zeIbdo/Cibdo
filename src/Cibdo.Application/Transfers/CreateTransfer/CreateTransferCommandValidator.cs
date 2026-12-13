@@ -24,5 +24,11 @@ public sealed class CreateTransferCommandValidator : AbstractValidator<CreateTra
 
         RuleFor(c => c.Amount)
             .GreaterThan(0);
+
+        RuleFor(c => c.Note)
+            .Must(note => LedgerTransaction.NormalizeNote(note) is not { Length: > LedgerTransaction.MaxNoteLength })
+            .WithMessage("A note can be at most 140 characters.")
+            .Must(note => note is null || !note.Any(char.IsControl))
+            .WithMessage("A note can't contain line breaks or other control characters.");
     }
 }

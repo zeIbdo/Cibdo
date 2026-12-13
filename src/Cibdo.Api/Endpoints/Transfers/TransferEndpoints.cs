@@ -4,6 +4,7 @@ using Cibdo.Api.Extensions;
 using Cibdo.Application.Abstractions.Idempotency;
 using Cibdo.Application.Transfers;
 using Cibdo.Application.Transfers.CreateTransfer;
+using Cibdo.Application.Transfers.GetTransfer;
 using Cibdo.Domain.Common;
 
 using Mediator;
@@ -29,6 +30,9 @@ public static class TransferEndpoints
         group.MapPost("/", CreateTransferAsync)
             .WithName("CreateTransfer");
 
+        group.MapGet("/{id:guid}", GetTransferAsync)
+            .WithName("GetTransfer");
+
         return app;
     }
 
@@ -50,7 +54,7 @@ public static class TransferEndpoints
             return Result.Failure(IdempotencyErrors.KeyMissing).ToProblem();
         }
 
-        var command = new CreateTransferCommand(userId, idempotencyKey, request.Recipient, request.Currency, request.Amount);
+        var command = new CreateTransferCommand(userId, idempotencyKey, request.Recipient, request.Currency, request.Amount, request.Note);
         var result = await sender.Send(command, cancellationToken);
 
         if (result.IsFailure)
@@ -64,5 +68,21 @@ public static class TransferEndpoints
         }
 
         return TypedResults.Created($"/api/transfers/{result.Value.Transfer.Id}", result.Value.Transfer);
+    }
+
+    private static async Task<Results<Ok<TransferDetailsResponse>, UnauthorizedHttpResult, ProblemHttpResult>> GetTransferAsync(
+        Guid id,
+        ClaimsPrincipal user,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await sender.Send(new GetTransferQuery(userId, id), cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.Ok(result.Value);
     }
 }

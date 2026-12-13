@@ -28,6 +28,45 @@ public class LedgerTransactionTests
         LedgerTransaction.CreateTransfer(from, to, MoneyOf(amount), IdempotencyKey, UserId, Now);
 
     [Fact]
+    public void CreateTransfer_WithNote_StoresTrimmedNote()
+    {
+        var from = CreateWalletAccount(100);
+        var to = CreateWalletAccount(0);
+
+        var result = LedgerTransaction.CreateTransfer(from, to, MoneyOf(30), IdempotencyKey, UserId, Now, "  for dinner  ");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("for dinner", result.Value.Note);
+    }
+
+    [Fact]
+    public void CreateTransfer_WhitespaceNote_StoresNoNote()
+    {
+        var from = CreateWalletAccount(100);
+        var to = CreateWalletAccount(0);
+
+        var result = LedgerTransaction.CreateTransfer(from, to, MoneyOf(30), IdempotencyKey, UserId, Now, "   ");
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.Note);
+    }
+
+    [Fact]
+    public void CreateTransfer_NoteOverMaxLength_ReturnsInvalidNoteAndMovesNothing()
+    {
+        var from = CreateWalletAccount(100);
+        var to = CreateWalletAccount(0);
+        var note = new string('n', LedgerTransaction.MaxNoteLength + 1);
+
+        var result = LedgerTransaction.CreateTransfer(from, to, MoneyOf(30), IdempotencyKey, UserId, Now, note);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(LedgerErrors.InvalidNote, result.Error);
+        Assert.Equal(100, from.Balance);
+        Assert.Equal(0, to.Balance);
+    }
+
+    [Fact]
     public void CreateTransfer_ValidInput_MovesMoney()
     {
         var from = CreateWalletAccount(100);

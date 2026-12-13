@@ -1,6 +1,8 @@
 ﻿using System.Security.Claims;
 
 using Cibdo.Api.Extensions;
+using Cibdo.Application.Transactions;
+using Cibdo.Application.Transactions.GetMyTransactions;
 using Cibdo.Application.Wallets;
 using Cibdo.Application.Wallets.GetMyWallet;
 using Cibdo.Application.Wallets.OpenAccount;
@@ -26,6 +28,9 @@ public static class WalletEndpoints
 
         group.MapPost("/me/accounts", OpenAccountAsync)
             .WithName("OpenAccount");
+
+        group.MapGet("/me/transactions", GetMyTransactionsAsync)
+            .WithName("GetMyTransactions");
 
         return app;
     }
@@ -59,5 +64,28 @@ public static class WalletEndpoints
         var result = await sender.Send(new OpenAccountCommand(userId, request.Currency), cancellationToken);
 
         return result.IsFailure ? result.ToProblem() : TypedResults.Created("/api/wallets/me", result.Value);
+    }
+
+    private static async Task<Results<Ok<TransactionPage>, UnauthorizedHttpResult, ProblemHttpResult>> GetMyTransactionsAsync(
+        ClaimsPrincipal user,
+        ISender sender,
+        string? currency,
+        string? direction,
+        string? type,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        int? limit,
+        string? cursor,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var query = new GetMyTransactionsQuery(userId, currency, direction, type, from, to, limit, cursor);
+        var result = await sender.Send(query, cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.Ok(result.Value);
     }
 }

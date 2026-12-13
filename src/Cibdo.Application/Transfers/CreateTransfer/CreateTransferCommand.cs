@@ -9,4 +9,5 @@ public sealed record CreateTransferCommand(
     string IdempotencyKey,
     string Recipient,
     string Currency,
-    long Amount) : ICommand<Result<CreateTransferResult>>;
+    long Amount,
+    string? Note) : ICommand<Result<CreateTransferResult>>;

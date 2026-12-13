@@ -88,7 +88,7 @@ public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransfe
         if (earlierTransfer is not null)
         {
             var earlierRecipientAccountId = await _accountRepository.GetIdAsync(recipientWallet.Id, currencyCode, cancellationToken);
-            return Replay(earlierTransfer, earlierRecipientAccountId, recipient.Username, currencyCode, command.Amount);
+            return Replay(earlierTransfer, earlierRecipientAccountId, recipient.Username, currencyCode, command);
         }
 
         if (!senderWallet.CanTransact)
@@ -157,7 +157,7 @@ public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransfe
             cancellationToken);
         if (earlierTransfer is not null)
         {
-            return Replay(earlierTransfer, recipientAccountId, recipient.Username, currencyCode, command.Amount);
+            return Replay(earlierTransfer, recipientAccountId, recipient.Username, currencyCode, command);
         }
 
         var sentInWindow = await _ledgerTransactionRepository.SumTransfersSinceAsync(
@@ -173,7 +173,14 @@ public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransfe
         var from = lockedAccounts.Single(a => a.Id == senderAccountId.Value);
         var to = lockedAccounts.Single(a => a.Id == recipientAccountId);
 
-        var transferResult = LedgerTransaction.CreateTransfer(from, to, amountResult.Value, command.IdempotencyKey, command.UserId, now);
+        var transferResult = LedgerTransaction.CreateTransfer(
+            from,
+            to,
+            amountResult.Value,
+            command.IdempotencyKey,
+            command.UserId,
+            now,
+            command.Note);
         if (transferResult.IsFailure)
         {
             return transferResult.Error;
@@ -201,12 +208,13 @@ public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransfe
         Guid? recipientAccountId,
         string recipientUsername,
         string currency,
-        long amount)
+        CreateTransferCommand command)
     {
         var isSameRequest =
             earlierTransfer.Type == TransactionType.Transfer &&
             earlierTransfer.Currency == currency &&
-            earlierTransfer.Amount == amount &&
+            earlierTransfer.Amount == command.Amount &&
+            earlierTransfer.Note == LedgerTransaction.NormalizeNote(command.Note) &&
             earlierTransfer.Entries.Any(e => e.Direction == EntryDirection.Credit && e.AccountId == recipientAccountId);
 
         if (!isSameRequest)
@@ -222,6 +230,7 @@ public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransfe
         recipientUsername,
         transfer.Currency,
         transfer.Amount,
+        transfer.Note,
         transfer.Status.ToString(),
         transfer.CreatedAt);
 }

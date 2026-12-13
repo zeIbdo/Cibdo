@@ -254,6 +254,55 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task Transfer_WithNote_ReturnsTheTrimmedNote()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _api.Factory.CreateApiClient();
+        var sender = await TestUsers.RegisterAndLoginAsync(client, cancellationToken);
+        var recipient = await TestUsers.RegisterAsync(client, cancellationToken);
+        await TestDatabase.DepositAsync(_api, sender.Id, Azn, 1_000, cancellationToken);
+
+        using var response = await TransferApi.SendAsync(
+            client, recipient.Username, Azn, 100, TransferApi.NewKey(), "  for dinner  ", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var transfer = await response.Content.ReadFromJsonAsync<TransferBody>(cancellationToken);
+        Assert.NotNull(transfer);
+        Assert.Equal("for dinner", transfer.Note);
+    }
+
+    [Fact]
+    public async Task Transfer_NoteOver140Characters_Returns400()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _api.Factory.CreateApiClient();
+        await TestUsers.RegisterAndLoginAsync(client, cancellationToken);
+        var recipient = await TestUsers.RegisterAsync(client, cancellationToken);
+
+        using var response = await TransferApi.SendAsync(
+            client, recipient.Username, Azn, 100, TransferApi.NewKey(), new string('n', 141), cancellationToken);
+
+        await ProblemAssert.HasCodeAsync(response, HttpStatusCode.BadRequest, "Validation.Failed", cancellationToken);
+    }
+
+    [Fact]
+    public async Task Transfer_SameKeyWithDifferentNote_Returns422()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _api.Factory.CreateApiClient();
+        var sender = await TestUsers.RegisterAndLoginAsync(client, cancellationToken);
+        var recipient = await TestUsers.RegisterAsync(client, cancellationToken);
+        await TestDatabase.DepositAsync(_api, sender.Id, Azn, 1_000, cancellationToken);
+        var key = TransferApi.NewKey();
+        using var first = await TransferApi.SendAsync(client, recipient.Username, Azn, 100, key, "rent", cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        using var reused = await TransferApi.SendAsync(client, recipient.Username, Azn, 100, key, "gift", cancellationToken);
+
+        await ProblemAssert.HasCodeAsync(reused, HttpStatusCode.UnprocessableEntity, "Idempotency.KeyReused", cancellationToken);
+    }
+
+    [Fact]
     public async Task Transfer_OverDailyLimit_Returns409UntilTwentyFourHoursPass()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

@@ -4,6 +4,10 @@ namespace Cibdo.Application.Transfers;
 
 public static class TransferErrors
 {
+    public static readonly Error NotFound = Error.NotFound(
+        "Transfer.NotFound",
+        "The transfer was not found.");
+
     public static readonly Error RecipientNotFound = Error.NotFound(
         "Transfer.RecipientNotFound",
         "No user with this username or email was found.");

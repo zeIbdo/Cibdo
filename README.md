@@ -17,7 +17,7 @@ Cibdo lets users hold money in several currencies, send it to each other by user
 
 The design follows the way real payment companies build ledgers: Modern Treasury's ledger series, Square's Books, Stripe's Ledger, and Martin Fowler's accounting patterns. See [References](#references).
 
-> **Status:** active development. Authentication, wallets and peer-to-peer transfers work end to end, covered by unit tests and by integration tests against a real PostgreSQL, and checked by CI on every push. Transaction history comes next. Track progress in the [Roadmap](#roadmap).
+> **Status:** active development. Authentication, wallets, peer-to-peer transfers and transaction history work end to end, covered by unit tests and by integration tests against a real PostgreSQL, and checked by CI on every push. Deposits and withdrawals come next. Track progress in the [Roadmap](#roadmap).
 
 ## Contents
 
@@ -58,8 +58,8 @@ The design follows the way real payment companies build ledgers: Modern Treasury
 | ProblemDetails for every error, including unhandled exceptions and empty 401/404 responses | Done |
 | `GET /api/wallets/me`, `GET /api/currencies`, opening accounts in more currencies | Done |
 | Peer-to-peer transfers with row locking, idempotency keys and a rolling 24-hour limit | Done |
+| Transaction history with filters and keyset (cursor) pagination; transfer details; notes on transfers | Done |
 | Deposits and withdrawals through a simulated provider, confirmed by signed webhooks | Planned |
-| Transaction history with filters and pagination | Planned |
 | Admin and support tools: freeze wallets, reverse transfers, change tiers, audit log | Planned |
 | Transactional outbox for reliable events | Planned |
 | Two-factor authentication with authenticator apps | Post-v1 |
@@ -255,7 +255,7 @@ Cibdo/
 - [x] Authentication: login with lockout, RS256 JWT with JWKS and key rotation, refresh token rotation with reuse detection, rate limiting, logout, current user, change password, breached-password check
 - [x] Endpoints for wallet and balances
 - [x] Peer-to-peer transfers with locking and idempotency
-- [ ] Transaction history with filters and pagination
+- [x] Transaction history with filters and pagination
 - [ ] Deposits and withdrawals via simulated provider and signed webhooks
 - [ ] Admin and support role, security audit log
 - [x] Integration tests with Testcontainers, running in CI

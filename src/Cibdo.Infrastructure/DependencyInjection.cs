@@ -1,6 +1,7 @@
 ﻿using Cibdo.Application.Abstractions.Authentication;
 using Cibdo.Application.Abstractions.Data;
 using Cibdo.Application.Currencies;
+using Cibdo.Application.Transactions;
 using Cibdo.Application.Wallets;
 using Cibdo.Domain.Accounts;
 using Cibdo.Domain.Currencies;
@@ -53,6 +54,7 @@ public static class DependencyInjection
 
         services.AddScoped<IWalletQueries, WalletQueries>();
         services.AddScoped<ICurrencyQueries, CurrencyQueries>();
+        services.AddScoped<ITransactionQueries, TransactionQueries>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddHttpClient<IPwnedPasswordChecker, HaveIBeenPwnedPasswordChecker>(client =>

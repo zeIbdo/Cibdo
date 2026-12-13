@@ -52,6 +52,8 @@ public sealed class LedgerTransactionConfiguration : IEntityTypeConfiguration<Le
 
         builder.Property(t => t.FailureCode).HasMaxLength(MaxFailureCodeLength);
 
+        builder.Property(t => t.Note).HasMaxLength(LedgerTransaction.MaxNoteLength);
+
         builder.HasMany(t => t.Entries)
             .WithOne()
             .HasForeignKey(e => e.TransactionId)

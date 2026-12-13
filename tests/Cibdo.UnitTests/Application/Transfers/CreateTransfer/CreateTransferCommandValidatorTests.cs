@@ -9,7 +9,7 @@ public class CreateTransferCommandValidatorTests
     private readonly CreateTransferCommandValidator _validator = new();
 
     private static CreateTransferCommand ValidCommand() =>
-        new(Guid.CreateVersion7(), Guid.NewGuid().ToString(), "vali", "AZN", 1_000);
+        new(Guid.CreateVersion7(), Guid.NewGuid().ToString(), "vali", "AZN", 1_000, Note: null);
 
     [Fact]
     public void Validate_ValidCommand_HasNoErrors()
@@ -46,6 +46,33 @@ public class CreateTransferCommandValidatorTests
         var result = _validator.TestValidate(ValidCommand() with { Recipient = "" });
 
         result.ShouldHaveValidationErrorFor(c => c.Recipient);
+    }
+
+    [Fact]
+    public void Validate_NoteOf140CharactersWithSpacesAround_HasNoErrors()
+    {
+        var result = _validator.TestValidate(ValidCommand() with { Note = $"  {new string('n', 140)}  " });
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Validate_NoteOver140Characters_HasNoteError()
+    {
+        var result = _validator.TestValidate(ValidCommand() with { Note = new string('n', 141) });
+
+        result.ShouldHaveValidationErrorFor(c => c.Note);
+    }
+
+    [Theory]
+    [InlineData("line\nbreak")]
+    [InlineData("tab\there")]
+    [InlineData("bell\u0007")]
+    public void Validate_NoteWithControlCharacter_HasNoteError(string note)
+    {
+        var result = _validator.TestValidate(ValidCommand() with { Note = note });
+
+        result.ShouldHaveValidationErrorFor(c => c.Note);
     }
 
     [Fact]

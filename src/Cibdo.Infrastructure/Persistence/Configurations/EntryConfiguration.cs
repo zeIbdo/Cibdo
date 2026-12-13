@@ -27,6 +27,6 @@ public sealed class EntryConfiguration : IEntityTypeConfiguration<Entry>
             .HasForeignKey(e => e.AccountId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(e => new { e.AccountId, e.CreatedAt });
+        builder.HasIndex(e => new { e.AccountId, e.CreatedAt, e.Id });
     }
 }

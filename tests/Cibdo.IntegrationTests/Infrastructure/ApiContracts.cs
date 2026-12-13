@@ -24,6 +24,30 @@ public sealed record TransferBody(
     string Recipient,
     string Currency,
     long Amount,
+    string? Note,
+    string Status,
+    DateTimeOffset CreatedAt);
+
+public sealed record TransferDetailsBody(
+    Guid Id,
+    string Sender,
+    string Recipient,
+    string Currency,
+    long Amount,
+    string? Note,
+    string Status,
+    DateTimeOffset CreatedAt);
+
+public sealed record TransactionPageBody(IReadOnlyList<TransactionItemBody> Items, string? NextCursor);
+
+public sealed record TransactionItemBody(
+    Guid Id,
+    string Type,
+    string Direction,
+    long Amount,
+    string Currency,
+    string? Counterparty,
+    string? Note,
     string Status,
     DateTimeOffset CreatedAt);
 

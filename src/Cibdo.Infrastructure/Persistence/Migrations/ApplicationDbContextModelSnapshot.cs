@@ -17,7 +17,7 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -194,8 +194,8 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                     b.HasIndex("TransactionId")
                         .HasDatabaseName("ix_entries_transaction_id");
 
-                    b.HasIndex("AccountId", "CreatedAt")
-                        .HasDatabaseName("ix_entries_account_id_created_at");
+                    b.HasIndex("AccountId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_entries_account_id_created_at_id");
 
                     b.ToTable("entries", null, t =>
                         {
@@ -244,6 +244,11 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("InitiatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("initiated_by");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)")
+                        .HasColumnName("note");
 
                     b.Property<string>("ProviderReference")
                         .HasMaxLength(100)

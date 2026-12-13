@@ -15,19 +15,29 @@ public static class TransferApi
         CancellationToken cancellationToken) =>
         SendAsync(client, recipient, currency, amount, NewKey(), cancellationToken);
 
+    public static Task<HttpResponseMessage> SendAsync(
+        HttpClient client,
+        string recipient,
+        string currency,
+        long amount,
+        string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        SendAsync(client, recipient, currency, amount, idempotencyKey, note: null, cancellationToken);
+
     public static async Task<HttpResponseMessage> SendAsync(
         HttpClient client,
         string recipient,
         string currency,
         long amount,
         string? idempotencyKey,
+        string? note,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/transfers")
         {
-            Content = JsonContent.Create(new { recipient, currency, amount })
+            Content = JsonContent.Create(new { recipient, currency, amount, note })
         };
 
         if (idempotencyKey is not null)
@@ -39,6 +49,14 @@ public static class TransferApi
     }
 
     public static string NewKey() => Guid.NewGuid().ToString();
+
+    public static async Task<TransactionPageBody> GetHistoryAsync(HttpClient client, string queryString, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        var page = await client.GetFromJsonAsync<TransactionPageBody>($"/api/wallets/me/transactions{queryString}", cancellationToken);
+        return page ?? throw new InvalidOperationException("The history response has no body.");
+    }
 
     public static async Task<long?> GetBalanceAsync(HttpClient client, string currency, CancellationToken cancellationToken)
     {

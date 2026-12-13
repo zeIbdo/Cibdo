@@ -5,5 +5,6 @@ public sealed record TransferResponse(
     string Recipient,
     string Currency,
     long Amount,
+    string? Note,
     string Status,
     DateTimeOffset CreatedAt);
