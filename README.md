@@ -17,7 +17,7 @@ Cibdo lets users hold money in several currencies, send it to each other by user
 
 The design follows the way real payment companies build ledgers: Modern Treasury's ledger series, Square's Books, Stripe's Ledger, and Martin Fowler's accounting patterns. See [References](#references).
 
-> **Status:** active development. The domain model, ledger rules, persistence layer and the registration endpoint (with input validation and ProblemDetails errors) are in place, covered by unit tests and checked by CI on every push. Authentication is being built now; transfers come next. Track progress in the [Roadmap](#roadmap).
+> **Status:** active development. Authentication, wallets and peer-to-peer transfers work end to end, covered by unit tests and by integration tests against a real PostgreSQL, and checked by CI on every push. Transaction history comes next. Track progress in the [Roadmap](#roadmap).
 
 ## Contents
 
@@ -38,31 +38,32 @@ The design follows the way real payment companies build ledgers: Modern Treasury
 
 | Feature | Status |
 |---|---|
-| Double-entry ledger: balanced transactions, debit/credit entries, debit-normal and credit-normal accounts | ✅ Done |
-| `Money` value object with integer minor units and currency checks | ✅ Done |
-| Wallets with one ledger account per currency (AZN, USD, EUR) | ✅ Done |
-| Wallet lifecycle: active, frozen, closed | ✅ Done |
-| Tiers with per-currency transfer caps and daily limits | ✅ Done (model) |
-| Registration: user, wallet and AZN account created in one unit of work | ✅ Done |
-| `POST /api/users/register` with RFC 9457 ProblemDetails errors | ✅ Done |
-| Input validation pipeline (FluentValidation): every invalid field reported in one response | ✅ Done |
-| Password policy: 8 to 128 characters with uppercase, lowercase, digit and symbol | ✅ Done |
-| Concurrent duplicate registrations answered with 409, not 500 | ✅ Done |
-| Password hashing with PBKDF2-HMAC-SHA512 at 210,000 iterations (OWASP) | ✅ Done |
-| Login lockout: 15 minutes after 5 failed attempts | ✅ Done |
-| JWT access tokens signed with RS256, public keys published as a JWKS, key rotation | ✅ Done |
-| Refresh token rotation with reuse detection; only SHA-256 hashes stored | ✅ Done |
-| Rate limiting on authentication endpoints, logout and logout everywhere | ✅ Done |
-| `GET /api/users/me` and change password with every session revoked | ✅ Done |
-| Breached-password check with Have I Been Pwned (k-anonymity) | ✅ Done |
-| ProblemDetails for every error, including unhandled exceptions and empty 401/404 responses | ✅ Done |
-| Peer-to-peer transfers with row locking and idempotency keys | 📋 Planned |
-| Deposits and withdrawals through a simulated provider, confirmed by signed webhooks | 📋 Planned |
-| Transaction history with filters and pagination | 📋 Planned |
-| Admin and support tools: freeze wallets, reverse transfers, change tiers, audit log | 📋 Planned |
-| Transactional outbox for reliable events | 📋 Planned |
-| Two-factor authentication with authenticator apps | 📋 Post-v1 |
-| Fees, weekly and monthly limits, currency exchange | 📋 Post-v1 |
+| Double-entry ledger: balanced transactions, debit/credit entries, debit-normal and credit-normal accounts | Done |
+| `Money` value object with integer minor units and currency checks | Done |
+| Wallets with one ledger account per currency (AZN, USD, EUR) | Done |
+| Wallet lifecycle: active, frozen, closed | Done |
+| Tiers with per-currency transfer caps and daily limits, enforced on every transfer | Done |
+| Registration: user, wallet and AZN account created in one unit of work | Done |
+| `POST /api/users/register` with RFC 9457 ProblemDetails errors | Done |
+| Input validation pipeline (FluentValidation): every invalid field reported in one response | Done |
+| Password policy: 8 to 128 characters with uppercase, lowercase, digit and symbol | Done |
+| Concurrent duplicate registrations answered with 409, not 500 | Done |
+| Password hashing with PBKDF2-HMAC-SHA512 at 210,000 iterations (OWASP) | Done |
+| Login lockout: 15 minutes after 5 failed attempts | Done |
+| JWT access tokens signed with RS256, public keys published as a JWKS, key rotation | Done |
+| Refresh token rotation with reuse detection; only SHA-256 hashes stored | Done |
+| Rate limiting on authentication endpoints, logout and logout everywhere | Done |
+| `GET /api/users/me` and change password with every session revoked | Done |
+| Breached-password check with Have I Been Pwned (k-anonymity) | Done |
+| ProblemDetails for every error, including unhandled exceptions and empty 401/404 responses | Done |
+| `GET /api/wallets/me`, `GET /api/currencies`, opening accounts in more currencies | Done |
+| Peer-to-peer transfers with row locking, idempotency keys and a rolling 24-hour limit | Done |
+| Deposits and withdrawals through a simulated provider, confirmed by signed webhooks | Planned |
+| Transaction history with filters and pagination | Planned |
+| Admin and support tools: freeze wallets, reverse transfers, change tiers, audit log | Planned |
+| Transactional outbox for reliable events | Planned |
+| Two-factor authentication with authenticator apps | Post-v1 |
+| Fees, weekly and monthly limits, currency exchange | Post-v1 |
 
 ## Architecture
 
@@ -124,7 +125,7 @@ Wallets and accounts are separate aggregates. A wallet is the product the user s
 
 ## Correctness and concurrency
 
-Designed for the transfer flow, which is the next milestone:
+How `POST /api/transfers` runs:
 
 ```mermaid
 sequenceDiagram
@@ -133,20 +134,24 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     C->>H: Transfer request + Idempotency-Key
+    H->>DB: Key used before? Same request: return the stored result
+    H->>H: Check recipient, wallet status, currency, per-transfer cap
     H->>DB: BEGIN
-    H->>DB: Look up idempotency key (return stored result on retry)
-    H->>DB: SELECT ... FOR UPDATE on lower account ID
-    H->>DB: SELECT ... FOR UPDATE on higher account ID
-    H->>H: Check wallet status, tier limits, balance
-    H->>DB: INSERT ledger transaction + 2 entries
-    H->>DB: UPDATE both cached balances
+    H->>DB: INSERT recipient account ... ON CONFLICT DO NOTHING
+    H->>DB: SELECT both accounts ORDER BY id FOR UPDATE
+    H->>DB: Key used before? (a parallel retry may have just finished)
+    H->>DB: Sum of transfers in the last 24 hours
+    H->>H: Check daily limit and balance
+    H->>DB: INSERT ledger transaction + 2 entries, UPDATE both balances
     H->>DB: COMMIT
-    H-->>C: Result
+    H-->>C: 201 Created
 ```
 
 - **Pessimistic row locks**, always taken in ID order, so two opposite transfers between the same users can't deadlock.
 - **Read Committed isolation.** The row locks provide the safety, which avoids the generic retry handling Serializable would need.
-- **Idempotency keys** on every money-moving request, unique per user, so a retried request never moves money twice.
+- **Idempotency keys** on every money-moving request, unique per user, so a retried request never moves money twice. Following the IETF Idempotency-Key draft: a missing key is a 400, a key reused with different data is a 422, and a retry gets the original 201 back with `Idempotent-Replayed: true`.
+- **Limits inside the lock.** The daily limit is a rolling 24 hours, summed while both accounts are locked, so two parallel transfers can't both slip under it.
+- **Race-tested.** Integration tests fire 20 transfers at once at an account that can afford 10, send transfers in both directions at the same moment, and repeat one idempotency key 5 times in parallel: exactly 10 succeed, nothing deadlocks, and the money moves once.
 - **Database constraints as a backstop:** `CHECK (balance >= 0)`, `CHECK` constraints on every enum column, unique keys on usernames, emails and provider references.
 - **Uniqueness races.** Registration checks usernames, emails and phone numbers up front for friendly errors, but the unique indexes are the real guarantee. When two requests race, Infrastructure translates Postgres error `23505` into an application-level exception (Application never references Npgsql), and the handler re-runs its checks to return the exact 409.
 
@@ -212,7 +217,9 @@ Then open `https://localhost:7273/scalar` to browse and call the API.
 dotnet test
 ```
 
-Unit tests in `tests/Cibdo.UnitTests` cover the domain rules (money arithmetic, posting by normal balance, balanced transfers, wallet lifecycle, tier limits, user validation, login lockout, refresh token rotation), the registration validator and the validation pipeline behavior.
+Unit tests in `tests/Cibdo.UnitTests` cover the domain rules (money arithmetic, posting by normal balance, balanced transfers, wallet lifecycle, tier limits, user validation, login lockout, refresh token rotation), the validators and the validation pipeline behavior.
+
+Integration tests in `tests/Cibdo.IntegrationTests` run the real API in memory (`WebApplicationFactory`) against PostgreSQL 18 started by Testcontainers, so Docker must be running. They call the API over HTTP like a client would and cover registration, login, lockout, refresh token rotation and reuse detection, logout, change password, forged JWTs, rate limiting, wallets, currencies and transfers, including the race tests above. Time-based rules use `FakeTimeProvider`.
 
 ## Project structure
 
@@ -246,12 +253,12 @@ Cibdo/
 - [x] Register endpoint with validation pipeline and ProblemDetails errors
 - [x] GitHub Actions CI: format check, build, tests
 - [x] Authentication: login with lockout, RS256 JWT with JWKS and key rotation, refresh token rotation with reuse detection, rate limiting, logout, current user, change password, breached-password check
-- [ ] Endpoints for wallet and balances
-- [ ] Peer-to-peer transfers with locking and idempotency
+- [x] Endpoints for wallet and balances
+- [x] Peer-to-peer transfers with locking and idempotency
 - [ ] Transaction history with filters and pagination
 - [ ] Deposits and withdrawals via simulated provider and signed webhooks
 - [ ] Admin and support role, security audit log
-- [ ] Integration tests with Testcontainers, running in CI
+- [x] Integration tests with Testcontainers, running in CI
 - [ ] Dockerfile for the API, health checks, image published to GitHub Container Registry
 - [ ] Dependabot and CodeQL
 - [ ] Observability: OpenTelemetry, Grafana, Prometheus, Seq

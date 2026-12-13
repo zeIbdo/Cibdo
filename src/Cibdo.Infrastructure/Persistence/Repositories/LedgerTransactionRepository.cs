@@ -1,0 +1,38 @@
+﻿using Cibdo.Domain.Ledger;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace Cibdo.Infrastructure.Persistence.Repositories;
+
+public sealed class LedgerTransactionRepository : ILedgerTransactionRepository
+{
+    private readonly ApplicationDbContext _dbContext;
+
+    public LedgerTransactionRepository(ApplicationDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public Task<LedgerTransaction?> GetByIdempotencyKeyAsync(
+        Guid initiatedBy,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.LedgerTransactions
+            .Include(t => t.Entries)
+            .FirstOrDefaultAsync(t => t.InitiatedBy == initiatedBy && t.IdempotencyKey == idempotencyKey, cancellationToken);
+
+    public Task<long> SumTransfersSinceAsync(
+        Guid initiatedBy,
+        string currency,
+        DateTimeOffset since,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.LedgerTransactions
+            .Where(t => t.InitiatedBy == initiatedBy
+                && t.Type == TransactionType.Transfer
+                && t.Status == TransactionStatus.Completed
+                && t.Currency == currency
+                && t.CreatedAt > since)
+            .SumAsync(t => t.Amount, cancellationToken);
+
+    public void Add(LedgerTransaction transaction) => _dbContext.LedgerTransactions.Add(transaction);
+}

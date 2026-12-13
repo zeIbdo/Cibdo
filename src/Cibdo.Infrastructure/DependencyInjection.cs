@@ -4,6 +4,7 @@ using Cibdo.Application.Currencies;
 using Cibdo.Application.Wallets;
 using Cibdo.Domain.Accounts;
 using Cibdo.Domain.Currencies;
+using Cibdo.Domain.Ledger;
 using Cibdo.Domain.RefreshTokens;
 using Cibdo.Domain.Tiers;
 using Cibdo.Domain.Users;
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
+        services.AddScoped<ILedgerTransactionRepository, LedgerTransactionRepository>();
 
         services.AddScoped<IWalletQueries, WalletQueries>();
         services.AddScoped<ICurrencyQueries, CurrencyQueries>();

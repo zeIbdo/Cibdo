@@ -19,6 +19,14 @@ public sealed record AccountBody(Guid Id, string Currency, long Balance);
 
 public sealed record CurrencyBody(string Code, int DecimalPlaces);
 
+public sealed record TransferBody(
+    Guid Id,
+    string Recipient,
+    string Currency,
+    long Amount,
+    string Status,
+    DateTimeOffset CreatedAt);
+
 public sealed record JsonWebKeySetBody(IReadOnlyList<JsonWebKeyBody> Keys);
 
 public sealed record JsonWebKeyBody(string Kty, string Kid, string Use, string Alg, string N, string E);

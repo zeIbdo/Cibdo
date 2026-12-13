@@ -17,4 +17,9 @@ public sealed class TierRepository : ITierRepository
         _dbContext.Tiers
             .Include(t => t.Limits)
             .FirstAsync(t => t.Id == SeedData.StandardTierId, cancellationToken);
+
+    public Task<Tier?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _dbContext.Tiers
+            .Include(t => t.Limits)
+            .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 }

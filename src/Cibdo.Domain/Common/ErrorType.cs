@@ -7,5 +7,6 @@ public enum ErrorType
     NotFound,
     Validation,
     Unauthorized,
-    Forbidden
+    Forbidden,
+    Unprocessable
 }

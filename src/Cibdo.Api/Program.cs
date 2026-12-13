@@ -1,5 +1,6 @@
 using Cibdo.Api.Endpoints.Authentication;
 using Cibdo.Api.Endpoints.Currencies;
+using Cibdo.Api.Endpoints.Transfers;
 using Cibdo.Api.Endpoints.Users;
 using Cibdo.Api.Endpoints.Wallets;
 using Cibdo.Api.Extensions;
@@ -54,5 +55,6 @@ app.MapAuthEndpoints();
 app.MapUserEndpoints();
 app.MapWalletEndpoints();
 app.MapCurrencyEndpoints();
+app.MapTransferEndpoints();
 
 app.Run();
