@@ -53,6 +53,9 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
         }
     }
 
+    public async Task<IDatabaseTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
+        new DatabaseTransaction(await Database.BeginTransactionAsync(cancellationToken));
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

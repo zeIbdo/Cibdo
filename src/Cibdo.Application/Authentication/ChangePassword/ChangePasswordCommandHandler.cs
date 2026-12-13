@@ -70,6 +70,8 @@ public sealed class ChangePasswordCommandHandler : ICommandHandler<ChangePasswor
 
         user.RecordSuccessfulLogin();
 
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+
         await _refreshTokenRepository.RevokeAllForUserAsync(user.Id, now, cancellationToken);
 
         var tokensResult = _sessionIssuer.Issue(user, now);
@@ -79,6 +81,7 @@ public sealed class ChangePasswordCommandHandler : ICommandHandler<ChangePasswor
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return tokensResult;
     }

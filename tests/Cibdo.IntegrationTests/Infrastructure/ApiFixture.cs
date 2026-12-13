@@ -21,6 +21,16 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public CibdoApiFactory CreateFactory(TimeProvider timeProvider) => new(ConnectionString, timeProvider);
 
+    public ApplicationDbContext CreateDbContext()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(ConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        return new ApplicationDbContext(options);
+    }
+
     public async ValueTask InitializeAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -44,12 +54,7 @@ public sealed class ApiFixture : IAsyncLifetime
 
     private async Task ApplyMigrationsAsync(CancellationToken cancellationToken)
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(ConnectionString)
-            .UseSnakeCaseNamingConvention()
-            .Options;
-
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = CreateDbContext();
         await dbContext.Database.MigrateAsync(cancellationToken);
     }
 }
