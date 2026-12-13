@@ -12,5 +12,7 @@ public interface IUserRepository
 
     Task<User?> GetByUsernameOrEmailAsync(string usernameOrEmail, CancellationToken cancellationToken = default);
 
+    Task LockAndReloadAsync(User user, CancellationToken cancellationToken = default);
+
     void Add(User user);
 }

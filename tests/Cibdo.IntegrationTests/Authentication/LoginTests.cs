@@ -93,6 +93,26 @@ public sealed class LoginTests
     }
 
     [Fact]
+    public async Task Login_FiveWrongPasswordsAtTheSameTime_StillLocksTheAccount()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _api.Factory.CreateApiClient();
+        var user = await TestUsers.RegisterAsync(client, cancellationToken);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5)
+            .Select(_ => AuthApi.LoginAsync(client, user.Username, WrongPassword, cancellationToken)));
+        var statusCodes = responses.Select(response => response.StatusCode).ToArray();
+        foreach (var response in responses)
+        {
+            response.Dispose();
+        }
+
+        Assert.All(statusCodes, statusCode => Assert.Equal(HttpStatusCode.Unauthorized, statusCode));
+        using var correctPassword = await AuthApi.LoginAsync(client, user.Username, user.Password, cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, correctPassword.StatusCode);
+    }
+
+    [Fact]
     public async Task Login_FiveWrongPasswords_LocksAccountForFifteenMinutes()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

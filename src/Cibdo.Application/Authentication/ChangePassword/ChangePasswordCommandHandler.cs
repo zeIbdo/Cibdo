@@ -14,6 +14,7 @@ public sealed class ChangePasswordCommandHandler : ICommandHandler<ChangePasswor
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly SessionIssuer _sessionIssuer;
+    private readonly FailedLoginRecorder _failedLoginRecorder;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
@@ -22,6 +23,7 @@ public sealed class ChangePasswordCommandHandler : ICommandHandler<ChangePasswor
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         SessionIssuer sessionIssuer,
+        FailedLoginRecorder failedLoginRecorder,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
@@ -29,6 +31,7 @@ public sealed class ChangePasswordCommandHandler : ICommandHandler<ChangePasswor
         _refreshTokenRepository = refreshTokenRepository;
         _passwordHasher = passwordHasher;
         _sessionIssuer = sessionIssuer;
+        _failedLoginRecorder = failedLoginRecorder;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
     }
@@ -57,8 +60,7 @@ public sealed class ChangePasswordCommandHandler : ICommandHandler<ChangePasswor
 
         if (_passwordHasher.Verify(command.CurrentPassword, user.PasswordHash) == PasswordVerification.Failed)
         {
-            user.RecordFailedLogin(now);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _failedLoginRecorder.RecordAsync(user, now, cancellationToken);
             return AuthErrors.InvalidCurrentPassword;
         }
 

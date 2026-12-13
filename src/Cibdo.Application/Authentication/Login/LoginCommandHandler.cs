@@ -15,6 +15,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
     private readonly SessionIssuer _sessionIssuer;
+    private readonly FailedLoginRecorder _failedLoginRecorder;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
@@ -24,6 +25,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
         SessionIssuer sessionIssuer,
+        FailedLoginRecorder failedLoginRecorder,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
@@ -32,6 +34,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _sessionIssuer = sessionIssuer;
+        _failedLoginRecorder = failedLoginRecorder;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
     }
@@ -54,8 +57,7 @@ public sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<A
 
         if (verification == PasswordVerification.Failed)
         {
-            user.RecordFailedLogin(now);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _failedLoginRecorder.RecordAsync(user, now, cancellationToken);
             return AuthErrors.InvalidCredentials;
         }
 

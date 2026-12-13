@@ -12,6 +12,7 @@ public static class DependencyInjection
     {
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<SessionIssuer>();
+        services.AddScoped<FailedLoginRecorder>();
 
         return services;
     }

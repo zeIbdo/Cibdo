@@ -67,6 +67,7 @@ One line per decision and why. Add new ones at the bottom of their section.
 - A suspended account gets 403 `Auth.AccountSuspended`, only after the correct password, because whoever knows the password already knows the account exists.
 - Login doesn't apply the registration password rules, only required and max 128 characters, so a future rule change never locks out existing users.
 - Lockout on `User`: 5 failed attempts lock the account for 15 minutes; a successful login resets the counter. The current time is passed in, so tests control it.
+- A failed attempt (login or change password) is recorded under a row lock: open a transaction, `SELECT ... FOR UPDATE` on the user, reload the latest counter, add one, save, commit. Parallel wrong passwords wait for each other, so none is lost and the lockout can't be dodged by sending guesses at the same moment. The lock is taken only on the failure path and after the slow password check, so normal logins don't wait. Row versioning (`xmin`) with a retry was considered and rejected: the retries clash with each other again, and once they run out the failure is lost, the very bug being fixed.
 - Access tokens: JWT, 15 minutes. Refresh tokens: 7 days.
 - Signing: RS256 with a JWKS endpoint (`/.well-known/jwks.json`) and a `kid` in every token. HS256 was considered and is fine when one service issues and verifies tokens; RS256 was chosen because other services can verify tokens with the public key alone and keys can rotate without logging users out. RS256 without a JWKS endpoint would add cost without the benefit.
 - Refresh tokens are random and stored only as SHA-256 hashes, so a database leak doesn't hand out working tokens. `RefreshToken.Rotate` marks the old token used, links it to its successor (`replaced_by_token_id`) and keeps the same family. Both `used_at` (when) and `replaced_by_token_id` (by which token) are stored for incident investigation.
@@ -137,7 +138,6 @@ Deferred on purpose and still required, not optional:
 - Forwarded headers with the trusted proxy list when the API is deployed behind a reverse proxy, so rate limiting sees real client IPs.
 - Redis-backed rate limiting if the API ever runs as more than one instance.
 - Cleanup job deleting expired refresh tokens.
-- Row versioning on `users` so concurrent failed logins can't undercount the lockout counter (with transfers, which need the same tooling).
 - Forgot password, email verification and an email to the owner when an account is locked or the password changes, once email sending exists.
 - Two-factor authentication with authenticator-app codes, after transfers work.
 - Security audit log (logins, failures, lockouts, token reuse), added together with Serilog.
