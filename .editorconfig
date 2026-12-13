@@ -396,6 +396,10 @@ dotnet_diagnostic.CA1707.severity = none
 [tests/Cibdo.UnitTests/**.cs]
 dotnet_diagnostic.xUnit1051.severity = suggestion
 
+# Tests call relative API paths as plain strings
+[tests/Cibdo.IntegrationTests/**.cs]
+dotnet_diagnostic.CA2234.severity = none
+
 # EF Core migrations are generated code: analyzers and style rules skip them
 [src/Cibdo.Infrastructure/Persistence/Migrations/**.cs]
 generated_code = true

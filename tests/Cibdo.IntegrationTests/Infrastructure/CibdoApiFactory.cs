@@ -1,0 +1,61 @@
+﻿using Cibdo.Application.Abstractions.Authentication;
+
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+namespace Cibdo.IntegrationTests.Infrastructure;
+
+public sealed class CibdoApiFactory : WebApplicationFactory<Program>
+{
+    private readonly string _connectionString;
+
+    public CibdoApiFactory(string connectionString)
+    {
+        _connectionString = connectionString;
+    }
+
+    public HttpClient CreateApiClient()
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+
+        client.DefaultRequestHeaders.Add(TestClientIpStartupFilter.HeaderName, TestClientIpStartupFilter.NewRandomIp());
+        return client;
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.UseEnvironment("Testing");
+
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPwnedPasswordChecker>();
+            services.AddSingleton<IPwnedPasswordChecker, FakePwnedPasswordChecker>();
+            services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+        });
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Default"] = _connectionString,
+            ["Jwt:Keys:0:Id"] = TestSigningKey.Id,
+            ["Jwt:Keys:0:PrivateKey"] = TestSigningKey.PrivateKey
+        }));
+
+        return base.CreateHost(builder);
+    }
+}
