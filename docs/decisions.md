@@ -93,6 +93,15 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Amounts in JSON are integers in minor units (12550 is 125.50 AZN), like Stripe, Adyen and Square and the same form the database stores, so nothing is ever rounded; transfers will accept amounts the same way. Clients format them with each currency's decimal places from `GET /api/currencies`, which is public reference data. Decimal strings (PayPal style) were considered and rejected to avoid converting back and forth.
 - An account in another currency is opened automatically the first time money arrives in that currency (with transfers and deposits) or manually with `POST /api/wallets/me/accounts`, the way Wise lets users open balance accounts. The currency must exist and be active (400 `Currency.NotSupported`), the wallet must be active (409 `Wallet.NotActive`), and a wallet has one account per currency (409 `Account.AlreadyExists`; the unique index on wallet and currency is the guarantee when two requests race).
 
+## Transfers
+
+- Domain operations check every account first and change balances only after all checks pass (`Account.CanApply`, then `Apply`), so a failure on the credit side can never leave the debit applied in memory.
+- `POST /api/transfers` with the recipient's username or email, the currency and the amount in minor units. An unknown recipient is a 404: it reveals that a username doesn't exist, as PayPal and Wise do so senders can confirm who they pay; rate limiting slows down scanning.
+- The `Idempotency-Key` header is required, following the IETF Idempotency-Key draft and Stripe: missing key → 400, same key with the same data → the original 201 response again, same key with different data → 422. The key is stored on the ledger transaction (unique per user), so no separate table; keys never expire because each one stays with its transfer. Failed transfers (for example insufficient balance) aren't stored, so a retry with the same key tries again.
+- Daily limit is a rolling 24 hours, checked inside the account lock so two parallel transfers can't both slip under it. A calendar day was rejected: it allows the full limit at 23:59 and again at 00:01, the same burst problem fixed windows have.
+- A note on the transfer ("for dinner") comes with transaction history, the first place it can be shown.
+- Until deposits exist, integration tests fund accounts with a test-only helper that writes a real deposit (ledger transaction, debit on the system cash account, credit on the user's account) straight into the database, so the books stay balanced.
+
 ## Testing
 
 - Unit tests cover domain rules, validators and pipeline behavior. Integration tests cover everything that crosses HTTP or the database.
@@ -123,7 +132,6 @@ Deferred on purpose and still required, not optional:
 
 - Warn at login when the password appears in a breach, once the frontend can show it. Blocking the login instead would lock owners out of their own accounts.
 - One explicit transaction around change password's revocation and save, once `IUnitOfWork` supports transactions (needed for transfers' row locks anyway). Today the revocation is a set-based `ExecuteUpdate` that commits on its own, outside `SaveChanges`.
-- Transfers: check both accounts before changing either balance, so a failed credit can't leave the debit applied in memory.
 - At deployment: HSTS (`UseHsts`) outside Development, and `AllowedHosts` set to the real host names instead of `*`.
 - Custom `IExceptionHandler` together with Serilog, if logs need more context (user id, trace id) than the default exception handler gives.
 - Forwarded headers with the trusted proxy list when the API is deployed behind a reverse proxy, so rate limiting sees real client IPs.

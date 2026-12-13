@@ -55,7 +55,7 @@ public sealed class Account : Entity<Guid>, IHasTimestamps
         return new Account(Guid.CreateVersion7(), null, code, normalizedCurrency, normalBalance);
     }
 
-    public Result Apply(EntryDirection direction, Money amount)
+    public Result CanApply(EntryDirection direction, Money amount)
     {
         ArgumentNullException.ThrowIfNull(amount);
 
@@ -69,22 +69,32 @@ public sealed class Account : Entity<Guid>, IHasTimestamps
             return AccountErrors.InvalidAmount;
         }
 
-        var increases =
-            (direction == EntryDirection.Debit && NormalBalance == NormalBalance.Debit) ||
-            (direction == EntryDirection.Credit && NormalBalance == NormalBalance.Credit);
-
-        if (increases)
-        {
-            Balance = checked(Balance + amount.Amount);
-            return Result.Success();
-        }
-
-        if (Balance < amount.Amount)
+        if (!Increases(direction) && Balance < amount.Amount)
         {
             return AccountErrors.InsufficientBalance;
         }
 
-        Balance -= amount.Amount;
         return Result.Success();
     }
+
+    public Result Apply(EntryDirection direction, Money amount)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+
+        var check = CanApply(direction, amount);
+        if (check.IsFailure)
+        {
+            return check;
+        }
+
+        Balance = Increases(direction)
+            ? checked(Balance + amount.Amount)
+            : Balance - amount.Amount;
+
+        return Result.Success();
+    }
+
+    private bool Increases(EntryDirection direction) =>
+        (direction == EntryDirection.Debit && NormalBalance == NormalBalance.Debit) ||
+        (direction == EntryDirection.Credit && NormalBalance == NormalBalance.Credit);
 }

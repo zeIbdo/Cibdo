@@ -208,6 +208,40 @@ public class AccountTests
     }
 
     [Fact]
+    public void CanApply_DebitMoreThanBalance_ReturnsInsufficientBalanceAndKeepsBalance()
+    {
+        var account = CreateWalletAccount(100);
+
+        var result = account.CanApply(EntryDirection.Debit, Azn(101));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(AccountErrors.InsufficientBalance, result.Error);
+        Assert.Equal(100, account.Balance);
+    }
+
+    [Fact]
+    public void CanApply_ValidDebit_ReturnsSuccessAndKeepsBalance()
+    {
+        var account = CreateWalletAccount(100);
+
+        var result = account.CanApply(EntryDirection.Debit, Azn(40));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(100, account.Balance);
+    }
+
+    [Fact]
+    public void CanApply_ValidCredit_ReturnsSuccessAndKeepsBalance()
+    {
+        var account = CreateWalletAccount(100);
+
+        var result = account.CanApply(EntryDirection.Credit, Azn(40));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(100, account.Balance);
+    }
+
+    [Fact]
     public void Apply_NullAmount_Throws()
     {
         var account = CreateWalletAccount(100);

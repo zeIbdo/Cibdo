@@ -74,16 +74,18 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         {
             return LedgerErrors.CurrencyMismatch;
         }
-        var result = from.Apply(EntryDirection.Debit, amount);
-        if (result.IsFailure)
+        var debitCheck = from.CanApply(EntryDirection.Debit, amount);
+        if (debitCheck.IsFailure)
         {
-            return result.Error;
+            return debitCheck.Error;
         }
-        result = to.Apply(EntryDirection.Credit, amount);
-        if (result.IsFailure)
+        var creditCheck = to.CanApply(EntryDirection.Credit, amount);
+        if (creditCheck.IsFailure)
         {
-            return result.Error;
+            return creditCheck.Error;
         }
+        from.Apply(EntryDirection.Debit, amount);
+        to.Apply(EntryDirection.Credit, amount);
         var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Transfer, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey, initiatedBy, now);
         transaction._entries.Add(Entry.Create(transaction.Id, from.Id, EntryDirection.Debit, amount.Amount));
         transaction._entries.Add(Entry.Create(transaction.Id, to.Id, EntryDirection.Credit, amount.Amount));
