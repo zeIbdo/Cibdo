@@ -14,6 +14,8 @@ public static class RateLimitingExtensions
     private const int AuthStrictPermitsPerMinute = 10;
     private const int AuthPermitsPerMinute = 30;
 
+    private static readonly TimeSpan WindowLength = TimeSpan.FromMinutes(1);
+
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -39,18 +41,19 @@ public static class RateLimitingExtensions
             _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = permitsPerMinute,
-                Window = TimeSpan.FromMinutes(1),
+                Window = WindowLength,
                 SegmentsPerWindow = 6,
                 QueueLimit = 0
             });
 
     private static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken cancellationToken)
     {
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-        {
-            context.HttpContext.Response.Headers.RetryAfter =
-                ((long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-        }
+        var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var limiterRetryAfter)
+            ? limiterRetryAfter
+            : WindowLength;
+
+        context.HttpContext.Response.Headers.RetryAfter =
+            ((long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
 
         var problem = TypedResults.Problem(
             detail: "Too many requests. Try again later.",

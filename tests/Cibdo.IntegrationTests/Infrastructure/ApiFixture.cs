@@ -19,6 +19,8 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public string ConnectionString => _postgres.GetConnectionString();
 
+    public CibdoApiFactory CreateFactory(TimeProvider timeProvider) => new(ConnectionString, timeProvider);
+
     public async ValueTask InitializeAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

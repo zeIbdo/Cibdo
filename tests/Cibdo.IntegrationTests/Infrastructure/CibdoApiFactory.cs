@@ -13,10 +13,12 @@ namespace Cibdo.IntegrationTests.Infrastructure;
 public sealed class CibdoApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _connectionString;
+    private readonly TimeProvider? _timeProvider;
 
-    public CibdoApiFactory(string connectionString)
+    public CibdoApiFactory(string connectionString, TimeProvider? timeProvider = null)
     {
         _connectionString = connectionString;
+        _timeProvider = timeProvider;
     }
 
     public HttpClient CreateApiClient()
@@ -24,7 +26,8 @@ public sealed class CibdoApiFactory : WebApplicationFactory<Program>
         var client = CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"),
-            AllowAutoRedirect = false
+            AllowAutoRedirect = false,
+            HandleCookies = false
         });
 
         client.DefaultRequestHeaders.Add(TestClientIpStartupFilter.HeaderName, TestClientIpStartupFilter.NewRandomIp());
@@ -42,6 +45,12 @@ public sealed class CibdoApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPwnedPasswordChecker>();
             services.AddSingleton<IPwnedPasswordChecker, FakePwnedPasswordChecker>();
             services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+
+            if (_timeProvider is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(_timeProvider);
+            }
         });
     }
 
