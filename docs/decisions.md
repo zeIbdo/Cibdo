@@ -146,6 +146,7 @@ Deferred on purpose and still required, not optional:
 
 - Warn at login when the password appears in a breach, once the frontend can show it. Blocking the login instead would lock owners out of their own accounts.
 - At deployment: HSTS (`UseHsts`) outside Development, and `AllowedHosts` set to the real host names instead of `*`.
+- At deployment: Cloudflare (free plan) in front of the public domain for TLS, DDoS protection and managed WAF rules; the API trusts forwarded headers only from Cloudflare's published IP ranges.
 - Custom `IExceptionHandler` together with Serilog, if logs need more context (user id, trace id) than the default exception handler gives.
 - Forwarded headers with the trusted proxy list when the API is deployed behind a reverse proxy, so rate limiting sees real client IPs.
 - Redis-backed rate limiting if the API ever runs as more than one instance.
