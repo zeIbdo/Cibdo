@@ -38,6 +38,16 @@ public sealed record TransferDetailsBody(
     string Status,
     DateTimeOffset CreatedAt);
 
+public sealed record PaymentBody(
+    Guid Id,
+    string Type,
+    string Status,
+    string Currency,
+    long Amount,
+    string? FailureCode,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? CompletedAt);
+
 public sealed record TransactionPageBody(IReadOnlyList<TransactionItemBody> Items, string? NextCursor);
 
 public sealed record TransactionItemBody(

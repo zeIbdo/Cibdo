@@ -1,16 +1,20 @@
 ﻿using Cibdo.Application.Abstractions.Authentication;
 using Cibdo.Application.Abstractions.Data;
+using Cibdo.Application.Abstractions.Payments;
 using Cibdo.Application.Currencies;
+using Cibdo.Application.Payments;
 using Cibdo.Application.Transactions;
 using Cibdo.Application.Wallets;
 using Cibdo.Domain.Accounts;
 using Cibdo.Domain.Currencies;
 using Cibdo.Domain.Ledger;
+using Cibdo.Domain.Payments;
 using Cibdo.Domain.RefreshTokens;
 using Cibdo.Domain.Tiers;
 using Cibdo.Domain.Users;
 using Cibdo.Domain.Wallets;
 using Cibdo.Infrastructure.Authentication;
+using Cibdo.Infrastructure.Payments.Simulated;
 using Cibdo.Infrastructure.Persistence;
 using Cibdo.Infrastructure.Persistence.Interceptors;
 using Cibdo.Infrastructure.Persistence.Queries;
@@ -51,10 +55,12 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
         services.AddScoped<ILedgerTransactionRepository, LedgerTransactionRepository>();
+        services.AddScoped<IPaymentOrderRepository, PaymentOrderRepository>();
 
         services.AddScoped<IWalletQueries, WalletQueries>();
         services.AddScoped<ICurrencyQueries, CurrencyQueries>();
         services.AddScoped<ITransactionQueries, TransactionQueries>();
+        services.AddScoped<IPaymentQueries, PaymentQueries>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddHttpClient<IPwnedPasswordChecker, HaveIBeenPwnedPasswordChecker>(client =>
@@ -69,6 +75,8 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
         services.AddSingleton<JwtSigningKeys>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+
+        services.AddSingleton<IPaymentProvider, SimulatedPaymentProvider>();
 
         return services;
     }

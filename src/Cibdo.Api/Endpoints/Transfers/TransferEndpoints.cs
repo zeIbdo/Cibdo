@@ -16,9 +16,6 @@ namespace Cibdo.Api.Endpoints.Transfers;
 
 public static class TransferEndpoints
 {
-    public const string IdempotencyKeyHeader = "Idempotency-Key";
-    public const string IdempotentReplayedHeader = "Idempotent-Replayed";
-
     public static IEndpointRouteBuilder MapTransferEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -38,7 +35,7 @@ public static class TransferEndpoints
 
     private static async Task<Results<Created<TransferResponse>, UnauthorizedHttpResult, ProblemHttpResult>> CreateTransferAsync(
         CreateTransferRequest request,
-        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
+        [FromHeader(Name = IdempotencyHeaders.Key)] string? idempotencyKey,
         ClaimsPrincipal user,
         ISender sender,
         HttpContext httpContext,
@@ -64,7 +61,7 @@ public static class TransferEndpoints
 
         if (result.Value.Replayed)
         {
-            httpContext.Response.Headers[IdempotentReplayedHeader] = "true";
+            httpContext.Response.Headers[IdempotencyHeaders.Replayed] = "true";
         }
 
         return TypedResults.Created($"/api/transfers/{result.Value.Transfer.Id}", result.Value.Transfer);

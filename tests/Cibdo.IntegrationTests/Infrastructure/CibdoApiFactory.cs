@@ -1,4 +1,5 @@
 ﻿using Cibdo.Application.Abstractions.Authentication;
+using Cibdo.Application.Abstractions.Payments;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +21,8 @@ public sealed class CibdoApiFactory : WebApplicationFactory<Program>
         _connectionString = connectionString;
         _timeProvider = timeProvider;
     }
+
+    public FakePaymentProvider PaymentProvider { get; } = new();
 
     public HttpClient CreateApiClient()
     {
@@ -45,6 +48,8 @@ public sealed class CibdoApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPwnedPasswordChecker>();
             services.AddSingleton<IPwnedPasswordChecker, FakePwnedPasswordChecker>();
             services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+            services.RemoveAll<IPaymentProvider>();
+            services.AddSingleton<IPaymentProvider>(PaymentProvider);
 
             if (_timeProvider is not null)
             {
