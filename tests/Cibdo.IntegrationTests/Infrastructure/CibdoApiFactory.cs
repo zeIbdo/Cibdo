@@ -67,7 +67,8 @@ public sealed class CibdoApiFactory : WebApplicationFactory<Program>
         {
             ["ConnectionStrings:Default"] = _connectionString,
             ["Jwt:Keys:0:Id"] = TestSigningKey.Id,
-            ["Jwt:Keys:0:PrivateKey"] = TestSigningKey.PrivateKey
+            ["Jwt:Keys:0:PrivateKey"] = TestSigningKey.PrivateKey,
+            ["PaymentProvider:WebhookSecret"] = TestWebhookSecret.Value
         }));
 
         return base.CreateHost(builder);

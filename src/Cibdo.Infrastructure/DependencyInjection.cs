@@ -1,6 +1,7 @@
 ﻿using Cibdo.Application.Abstractions.Authentication;
 using Cibdo.Application.Abstractions.Data;
 using Cibdo.Application.Abstractions.Payments;
+using Cibdo.Application.Abstractions.Webhooks;
 using Cibdo.Application.Currencies;
 using Cibdo.Application.Payments;
 using Cibdo.Application.Transactions;
@@ -14,6 +15,7 @@ using Cibdo.Domain.Tiers;
 using Cibdo.Domain.Users;
 using Cibdo.Domain.Wallets;
 using Cibdo.Infrastructure.Authentication;
+using Cibdo.Infrastructure.Payments;
 using Cibdo.Infrastructure.Payments.Simulated;
 using Cibdo.Infrastructure.Persistence;
 using Cibdo.Infrastructure.Persistence.Interceptors;
@@ -76,6 +78,11 @@ public static class DependencyInjection
         services.AddSingleton<JwtSigningKeys>();
         services.AddSingleton<ITokenService, JwtTokenService>();
 
+        services.AddOptions<PaymentProviderOptions>()
+            .Bind(configuration.GetSection(PaymentProviderOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PaymentProviderOptions>, PaymentProviderOptionsValidator>();
+        services.AddSingleton<IWebhookSignatureVerifier, WebhookSignatureVerifier>();
         services.AddSingleton<IPaymentProvider, SimulatedPaymentProvider>();
 
         return services;
