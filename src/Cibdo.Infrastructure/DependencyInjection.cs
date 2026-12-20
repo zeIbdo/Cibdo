@@ -84,7 +84,10 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<PaymentProviderOptions>, PaymentProviderOptionsValidator>();
         services.AddSingleton<IWebhookSignatureVerifier, WebhookSignatureVerifier>();
+        services.AddSingleton<SimulatedWebhookChannel>();
         services.AddSingleton<IPaymentProvider, SimulatedPaymentProvider>();
+        services.AddHttpClient(SimulatedWebhookSender.HttpClientName);
+        services.AddHostedService<SimulatedWebhookSender>();
 
         return services;
     }
