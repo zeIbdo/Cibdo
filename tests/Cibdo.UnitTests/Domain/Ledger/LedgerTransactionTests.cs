@@ -28,6 +28,47 @@ public class LedgerTransactionTests
         LedgerTransaction.CreateTransfer(from, to, MoneyOf(amount), IdempotencyKey, UserId, Now);
 
     [Fact]
+    public void CreateDeposit_ValidInput_RaisesCashAndWalletBalancesByTheSameAmount()
+    {
+        var cash = Account.CreateForSystem("cash-AZN", "AZN", NormalBalance.Debit).Value;
+        var wallet = CreateWalletAccount(0);
+
+        var result = LedgerTransaction.CreateDeposit(cash, wallet, MoneyOf(500), "ref-1", "order-1", Now);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(500, cash.Balance);
+        Assert.Equal(500, wallet.Balance);
+        Assert.Equal(TransactionType.Deposit, result.Value.Type);
+        Assert.Equal("ref-1", result.Value.ProviderReference);
+        Assert.Null(result.Value.InitiatedBy);
+        Assert.Equal(2, result.Value.Entries.Count);
+    }
+
+    [Fact]
+    public void CreateDeposit_FromAWalletAccount_ReturnsInvalidDepositAccountsAndMovesNothing()
+    {
+        var notCash = CreateWalletAccount(100);
+        var wallet = CreateWalletAccount(0);
+
+        var result = LedgerTransaction.CreateDeposit(notCash, wallet, MoneyOf(50), "ref-1", "order-1", Now);
+
+        Assert.Equal(LedgerErrors.InvalidDepositAccounts, result.Error);
+        Assert.Equal(100, notCash.Balance);
+        Assert.Equal(0, wallet.Balance);
+    }
+
+    [Fact]
+    public void CreateDeposit_EmptyProviderReference_ReturnsInvalidProviderReference()
+    {
+        var cash = Account.CreateForSystem("cash-AZN", "AZN", NormalBalance.Debit).Value;
+        var wallet = CreateWalletAccount(0);
+
+        var result = LedgerTransaction.CreateDeposit(cash, wallet, MoneyOf(50), " ", "order-1", Now);
+
+        Assert.Equal(LedgerErrors.InvalidProviderReference, result.Error);
+    }
+
+    [Fact]
     public void CreateTransfer_WithNote_StoresTrimmedNote()
     {
         var from = CreateWalletAccount(100);

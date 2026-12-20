@@ -17,4 +17,8 @@ public static class LedgerErrors
     public static readonly Error CurrencyMismatch = Error.Validation("Ledger.CurrencyMismatch", "Both accounts and the amount must use the same currency.");
 
     public static readonly Error InvalidNote = Error.Validation("Ledger.InvalidNote", "A note can be at most 140 characters.");
+
+    public static readonly Error InvalidProviderReference = Error.Validation("Ledger.InvalidProviderReference", "Provider reference must be 1-100 characters.");
+
+    public static readonly Error InvalidDepositAccounts = Error.Validation("Ledger.InvalidDepositAccounts", "A deposit moves money from a system cash account into a wallet account.");
 }

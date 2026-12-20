@@ -7,6 +7,7 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
 {
     public const int MaxIdempotencyKeyLength = 100;
     public const int MaxNoteLength = 140;
+    public const int MaxProviderReferenceLength = 100;
     private readonly List<Entry> _entries = [];
     public IReadOnlyCollection<Entry> Entries => _entries.AsReadOnly();
     public DateTimeOffset CreatedAt { get; private set; }
@@ -37,7 +38,8 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         string idempotencyKey,
         Guid? initiatedBy,
         DateTimeOffset? completedAt,
-        string? note) : base(id)
+        string? note,
+        string? providerReference) : base(id)
     {
         Type = type;
         Status = status;
@@ -47,6 +49,7 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         InitiatedBy = initiatedBy;
         CompletedAt = completedAt;
         Note = note;
+        ProviderReference = providerReference;
     }
     public static string? NormalizeNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
 
@@ -104,9 +107,62 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         }
         from.Apply(EntryDirection.Debit, amount);
         to.Apply(EntryDirection.Credit, amount);
-        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Transfer, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey, initiatedBy, now, normalizedNote);
+        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Transfer, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey, initiatedBy, now, normalizedNote, providerReference: null);
         transaction._entries.Add(Entry.Create(transaction.Id, from.Id, EntryDirection.Debit, amount.Amount));
         transaction._entries.Add(Entry.Create(transaction.Id, to.Id, EntryDirection.Credit, amount.Amount));
+        transaction.EnsureBalanced();
+        return transaction;
+    }
+
+    public static Result<LedgerTransaction> CreateDeposit(
+        Account cashAccount,
+        Account walletAccount,
+        Money amount,
+        string providerReference,
+        string idempotencyKey,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(cashAccount);
+        ArgumentNullException.ThrowIfNull(walletAccount);
+        ArgumentNullException.ThrowIfNull(amount);
+
+        if (amount.Amount <= 0)
+        {
+            return LedgerErrors.InvalidAmount;
+        }
+
+        if (string.IsNullOrWhiteSpace(providerReference) || providerReference.Length > MaxProviderReferenceLength)
+        {
+            return LedgerErrors.InvalidProviderReference;
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > MaxIdempotencyKeyLength)
+        {
+            return LedgerErrors.InvalidIdempotencyKey;
+        }
+        if (!cashAccount.IsSystem || walletAccount.IsSystem)
+        {
+            return LedgerErrors.InvalidDepositAccounts;
+        }
+        if (cashAccount.Currency != walletAccount.Currency || amount.Currency != cashAccount.Currency)
+        {
+            return LedgerErrors.CurrencyMismatch;
+        }
+        var debitCheck = cashAccount.CanApply(EntryDirection.Debit, amount);
+        if (debitCheck.IsFailure)
+        {
+            return debitCheck.Error;
+        }
+        var creditCheck = walletAccount.CanApply(EntryDirection.Credit, amount);
+        if (creditCheck.IsFailure)
+        {
+            return creditCheck.Error;
+        }
+        cashAccount.Apply(EntryDirection.Debit, amount);
+        walletAccount.Apply(EntryDirection.Credit, amount);
+        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Deposit, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey, null, now, null, providerReference);
+        transaction._entries.Add(Entry.Create(transaction.Id, cashAccount.Id, EntryDirection.Debit, amount.Amount));
+        transaction._entries.Add(Entry.Create(transaction.Id, walletAccount.Id, EntryDirection.Credit, amount.Amount));
         transaction.EnsureBalanced();
         return transaction;
     }

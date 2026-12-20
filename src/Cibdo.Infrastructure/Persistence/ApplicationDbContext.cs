@@ -37,6 +37,8 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
 
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
 
+    public DbSet<ProcessedWebhook> ProcessedWebhooks => Set<ProcessedWebhook>();
+
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         try

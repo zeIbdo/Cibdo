@@ -22,6 +22,16 @@ public sealed class AccountRepository : IAccountRepository
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<Guid?> GetCashAccountIdAsync(string currency, CancellationToken cancellationToken = default)
+    {
+        var code = $"cash-{currency}";
+
+        return _dbContext.Accounts
+            .Where(a => a.Code == code)
+            .Select(a => (Guid?)a.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task AddIfMissingAsync(Account account, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(account);

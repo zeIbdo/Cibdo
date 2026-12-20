@@ -9,7 +9,6 @@ namespace Cibdo.Infrastructure.Persistence.Configurations;
 
 public sealed class LedgerTransactionConfiguration : IEntityTypeConfiguration<LedgerTransaction>
 {
-    private const int MaxProviderReferenceLength = 100;
     private const int MaxFailureCodeLength = 100;
 
     public void Configure(EntityTypeBuilder<LedgerTransaction> builder)
@@ -42,7 +41,7 @@ public sealed class LedgerTransactionConfiguration : IEntityTypeConfiguration<Le
 
         builder.HasIndex(t => new { t.InitiatedBy, t.IdempotencyKey }).IsUnique();
 
-        builder.Property(t => t.ProviderReference).HasMaxLength(MaxProviderReferenceLength);
+        builder.Property(t => t.ProviderReference).HasMaxLength(LedgerTransaction.MaxProviderReferenceLength);
         builder.HasIndex(t => t.ProviderReference).IsUnique();
 
         builder.HasOne<LedgerTransaction>()

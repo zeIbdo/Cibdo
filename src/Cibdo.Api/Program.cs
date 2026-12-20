@@ -4,6 +4,7 @@ using Cibdo.Api.Endpoints.Payments;
 using Cibdo.Api.Endpoints.Transfers;
 using Cibdo.Api.Endpoints.Users;
 using Cibdo.Api.Endpoints.Wallets;
+using Cibdo.Api.Endpoints.Webhooks;
 using Cibdo.Api.Extensions;
 using Cibdo.Api.OpenApi;
 using Cibdo.Application;
@@ -58,5 +59,6 @@ app.MapWalletEndpoints();
 app.MapCurrencyEndpoints();
 app.MapTransferEndpoints();
 app.MapPaymentEndpoints();
+app.MapWebhookEndpoints();
 
 app.Run();

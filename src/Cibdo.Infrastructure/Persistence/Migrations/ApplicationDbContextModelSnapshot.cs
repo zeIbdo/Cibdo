@@ -671,6 +671,23 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cibdo.Infrastructure.Persistence.ProcessedWebhook", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_processed_webhooks");
+
+                    b.ToTable("processed_webhooks", (string)null);
+                });
+
             modelBuilder.Entity("Cibdo.Domain.Accounts.Account", b =>
                 {
                     b.HasOne("Cibdo.Domain.Currencies.Currency", null)

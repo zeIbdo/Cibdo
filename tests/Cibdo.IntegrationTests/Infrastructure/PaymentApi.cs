@@ -1,10 +1,32 @@
-﻿using System.Net;
+﻿using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace Cibdo.IntegrationTests.Infrastructure;
 
+public sealed record WebhookDelivery(string WebhookId, string Timestamp, string Body, string Signature)
+{
+    public static WebhookDelivery Create(string body, byte[]? key = null, DateTimeOffset? sentAt = null)
+    {
+        var webhookId = $"msg_{Guid.NewGuid():N}";
+        var timestamp = (sentAt ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var hash = HMACSHA256.HashData(key ?? TestWebhookSecret.Key, Encoding.UTF8.GetBytes($"{webhookId}.{timestamp}.{body}"));
+
+        return new WebhookDelivery(webhookId, timestamp, body, $"v1,{Convert.ToBase64String(hash)}");
+    }
+}
+
 public static class PaymentApi
 {
+    public const string DepositSucceeded = "deposit.succeeded";
+    public const string DepositFailed = "deposit.failed";
+    public const string WebhookPath = "/api/webhooks/payment-provider";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     public static Task<HttpResponseMessage> RequestDepositAsync(
         HttpClient client,
         string currency,
@@ -49,5 +71,33 @@ public static class PaymentApi
 
         return await client.GetFromJsonAsync<PaymentBody>($"/api/payments/{paymentOrderId}", cancellationToken)
             ?? throw new InvalidOperationException("The payment response has no body.");
+    }
+
+    public static string WebhookBody(string type, Guid paymentOrderId, string? providerReference, string? failureCode = null) =>
+        JsonSerializer.Serialize(new { type, data = new { paymentOrderId, providerReference, failureCode } }, JsonOptions);
+
+    public static string WebhookBody(string type, Guid paymentOrderId) =>
+        WebhookBody(type, paymentOrderId, FakePaymentProvider.ReferenceFor(paymentOrderId));
+
+    public static async Task<HttpResponseMessage> SendWebhookAsync(HttpClient client, WebhookDelivery delivery, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(delivery);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, WebhookPath)
+        {
+            Content = new StringContent(delivery.Body, Encoding.UTF8, "application/json")
+        };
+        request.Headers.Add("webhook-id", delivery.WebhookId);
+        request.Headers.Add("webhook-timestamp", delivery.Timestamp);
+        request.Headers.Add("webhook-signature", delivery.Signature);
+
+        return await client.SendAsync(request, cancellationToken);
+    }
+
+    public static async Task ConfirmAsync(HttpClient client, string type, Guid paymentOrderId, CancellationToken cancellationToken)
+    {
+        using var response = await SendWebhookAsync(client, WebhookDelivery.Create(WebhookBody(type, paymentOrderId)), cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 }
