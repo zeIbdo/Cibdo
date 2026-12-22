@@ -167,6 +167,126 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         return transaction;
     }
 
+    public static Result<LedgerTransaction> CreateWithdrawal(
+        Account walletAccount,
+        Account cashAccount,
+        Money amount,
+        string idempotencyKey,
+        Guid initiatedBy)
+    {
+        ArgumentNullException.ThrowIfNull(walletAccount);
+        ArgumentNullException.ThrowIfNull(cashAccount);
+        ArgumentNullException.ThrowIfNull(amount);
+
+        if (amount.Amount <= 0)
+        {
+            return LedgerErrors.InvalidAmount;
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > MaxIdempotencyKeyLength)
+        {
+            return LedgerErrors.InvalidIdempotencyKey;
+        }
+
+        if (initiatedBy == Guid.Empty)
+        {
+            return LedgerErrors.InvalidInitiator;
+        }
+
+        if (walletAccount.IsSystem || !cashAccount.IsSystem)
+        {
+            return LedgerErrors.InvalidWithdrawalAccounts;
+        }
+
+        if (walletAccount.Currency != cashAccount.Currency || amount.Currency != walletAccount.Currency)
+        {
+            return LedgerErrors.CurrencyMismatch;
+        }
+
+        var debitCheck = walletAccount.CanApply(EntryDirection.Debit, amount);
+
+        if (debitCheck.IsFailure)
+        {
+            return debitCheck.Error;
+        }
+
+        var creditCheck = cashAccount.CanApply(EntryDirection.Credit, amount);
+
+        if (creditCheck.IsFailure)
+        {
+            return creditCheck.Error;
+        }
+
+        walletAccount.Apply(EntryDirection.Debit, amount);
+        cashAccount.Apply(EntryDirection.Credit, amount);
+
+        var transaction = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Withdrawal, TransactionStatus.Pending, amount.Currency, amount.Amount, idempotencyKey, initiatedBy, completedAt: null, note: null, providerReference: null);
+
+        transaction._entries.Add(Entry.Create(transaction.Id, walletAccount.Id, EntryDirection.Debit, amount.Amount));
+        transaction._entries.Add(Entry.Create(transaction.Id, cashAccount.Id, EntryDirection.Credit, amount.Amount));
+
+        transaction.EnsureBalanced();
+
+        return transaction;
+    }
+
+    public Result Complete(DateTimeOffset now)
+    {
+        if (Status != TransactionStatus.Pending)
+        {
+            return LedgerErrors.NotPending;
+        }
+
+        Status = TransactionStatus.Completed;
+        CompletedAt = now;
+        return Result.Success();
+    }
+
+    public Result<LedgerTransaction> Reverse(Account walletAccount, Account cashAccount, DateTimeOffset now)
+    {
+        if (Status != TransactionStatus.Pending)
+        {
+            return LedgerErrors.NotPending;
+        }
+
+        if (!HasEntry(walletAccount, EntryDirection.Debit) || !HasEntry(cashAccount, EntryDirection.Credit))
+        {
+            return LedgerErrors.InvalidReversalAccounts;
+        }
+
+        var amount = Money.Create(Amount, Currency).Value;
+
+        var debitCheck = cashAccount.CanApply(EntryDirection.Debit, amount);
+
+        if (debitCheck.IsFailure)
+        {
+            return debitCheck.Error;
+        }
+
+        var creditCheck = walletAccount.CanApply(EntryDirection.Credit, amount);
+
+        if (creditCheck.IsFailure)
+        {
+            return creditCheck.Error;
+        }
+
+        cashAccount.Apply(EntryDirection.Debit, amount);
+        walletAccount.Apply(EntryDirection.Credit, amount);
+
+        var reversal = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Reversal, TransactionStatus.Completed, amount.Currency, amount.Amount, idempotencyKey: Id.ToString(), initiatedBy: null, completedAt: now, note: null, providerReference: null);
+        reversal.ReversesTransactionId = Id;
+
+        reversal._entries.Add(Entry.Create(reversal.Id, cashAccount.Id, EntryDirection.Debit, amount.Amount));
+        reversal._entries.Add(Entry.Create(reversal.Id, walletAccount.Id, EntryDirection.Credit, amount.Amount));
+        reversal.EnsureBalanced();
+
+        Status = TransactionStatus.Reversed;
+        return reversal;
+    }
+
+    private bool HasEntry(Account account, EntryDirection direction) =>
+        _entries.Any(e => e.AccountId == account.Id && e.Direction == direction);
+
     private void EnsureBalanced()
     {
         var debits = _entries.Where(e => e.Direction == EntryDirection.Debit).Sum(e => e.Amount);

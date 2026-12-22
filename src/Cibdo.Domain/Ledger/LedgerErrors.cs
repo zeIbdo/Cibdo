@@ -21,4 +21,10 @@ public static class LedgerErrors
     public static readonly Error InvalidProviderReference = Error.Validation("Ledger.InvalidProviderReference", "Provider reference must be 1-100 characters.");
 
     public static readonly Error InvalidDepositAccounts = Error.Validation("Ledger.InvalidDepositAccounts", "A deposit moves money from a system cash account into a wallet account.");
+
+    public static readonly Error InvalidWithdrawalAccounts = Error.Validation("Ledger.InvalidWithdrawalAccounts", "A withdrawal moves money from a wallet account into a system cash account.");
+
+    public static readonly Error InvalidReversalAccounts = Error.Validation("Ledger.InvalidReversalAccounts", "A reversal must use the same accounts as the original transaction.");
+
+    public static readonly Error NotPending = Error.Conflict("Ledger.NotPending", "This transaction is already finished.");
 }

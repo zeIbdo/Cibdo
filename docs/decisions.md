@@ -162,6 +162,7 @@ Deferred on purpose and still required, not optional:
 - Forwarded headers with the trusted proxy list when the API is deployed behind a reverse proxy, so rate limiting sees real client IPs.
 - Redis-backed rate limiting if the API ever runs as more than one instance.
 - Cleanup job deleting expired refresh tokens.
+- Separate payouts-in-transit account. In v1 a withdrawal hold credits the cash account right away, so while a payout is pending the cash account shows less than the provider really holds. An in-transit account per currency would hold that money until the provider confirms the payout, which makes reconciling with the provider's balance exact at any moment.
 - Reconciliation job for payment orders. If the provider call fails, the order stays Pending without a provider reference, and a retry with the same Idempotency-Key only replays it; an order whose webhook never arrives stays Pending too. A background job picks up Pending orders older than a few minutes, asks the provider for their status by our order id, and then attaches the reference, settles them or marks them failed. The provider call carries our order id as its idempotency key, so asking again can't charge twice.
 - Forgot password, email verification and an email to the owner when an account is locked or the password changes, once email sending exists.
 - Two-factor authentication with authenticator-app codes, after transfers work.
