@@ -4,6 +4,8 @@ namespace Cibdo.Domain.Tiers;
 
 public sealed class TierLimit
 {
+    public static readonly TimeSpan DailyWindow = TimeSpan.FromHours(24);
+
     public Guid TierId { get; private set; }
     public string Currency { get; private set; }
     public long MaxPerTransfer { get; private set; }

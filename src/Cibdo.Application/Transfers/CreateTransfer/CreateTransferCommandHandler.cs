@@ -14,8 +14,6 @@ namespace Cibdo.Application.Transfers.CreateTransfer;
 
 public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransferCommand, Result<CreateTransferResult>>
 {
-    private static readonly TimeSpan DailyLimitWindow = TimeSpan.FromHours(24);
-
     private readonly IUserRepository _userRepository;
     private readonly IWalletRepository _walletRepository;
     private readonly ICurrencyRepository _currencyRepository;
@@ -160,10 +158,10 @@ public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransfe
             return Replay(earlierTransfer, recipientAccountId, recipient.Username, currencyCode, command);
         }
 
-        var sentInWindow = await _ledgerTransactionRepository.SumTransfersSinceAsync(
+        var sentInWindow = await _ledgerTransactionRepository.SumOutgoingSinceAsync(
             command.UserId,
             currencyCode,
-            now - DailyLimitWindow,
+            now - TierLimit.DailyWindow,
             cancellationToken);
         if (sentInWindow + command.Amount > limit.DailyMax)
         {

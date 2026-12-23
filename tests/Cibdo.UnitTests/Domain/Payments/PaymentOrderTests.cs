@@ -11,6 +11,26 @@ public class PaymentOrderTests
         PaymentOrder.CreateDeposit(Guid.CreateVersion7(), Money.Create(amount, "AZN").Value, "key-1").Value;
 
     [Fact]
+    public void CreateWithdrawal_ValidInput_StartsPendingAndPointsToItsHold()
+    {
+        var holdId = Guid.CreateVersion7();
+
+        var order = PaymentOrder.CreateWithdrawal(Guid.CreateVersion7(), Money.Create(80, "AZN").Value, "key-1", holdId).Value;
+
+        Assert.Equal(PaymentOrderType.Withdrawal, order.Type);
+        Assert.Equal(PaymentOrderStatus.Pending, order.Status);
+        Assert.Equal(holdId, order.LedgerTransactionId);
+    }
+
+    [Fact]
+    public void CreateWithdrawal_WithoutHold_ReturnsInvalidLedgerTransaction()
+    {
+        var result = PaymentOrder.CreateWithdrawal(Guid.CreateVersion7(), Money.Create(80, "AZN").Value, "key-1", Guid.Empty);
+
+        Assert.Equal(PaymentOrderErrors.InvalidLedgerTransaction, result.Error);
+    }
+
+    [Fact]
     public void CreateDeposit_ValidInput_StartsPending()
     {
         var order = NewDeposit();

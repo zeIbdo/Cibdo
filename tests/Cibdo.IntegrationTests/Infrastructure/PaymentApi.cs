@@ -39,11 +39,35 @@ public static class PaymentApi
         string currency,
         long amount,
         string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        await PostAsync(client, "/api/deposits", currency, amount, idempotencyKey, cancellationToken);
+
+    public static Task<HttpResponseMessage> RequestWithdrawalAsync(
+        HttpClient client,
+        string currency,
+        long amount,
+        CancellationToken cancellationToken) =>
+        RequestWithdrawalAsync(client, currency, amount, TransferApi.NewKey(), cancellationToken);
+
+    public static async Task<HttpResponseMessage> RequestWithdrawalAsync(
+        HttpClient client,
+        string currency,
+        long amount,
+        string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        await PostAsync(client, "/api/withdrawals", currency, amount, idempotencyKey, cancellationToken);
+
+    private static async Task<HttpResponseMessage> PostAsync(
+        HttpClient client,
+        string path,
+        string currency,
+        long amount,
+        string? idempotencyKey,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/deposits")
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = JsonContent.Create(new { currency, amount })
         };

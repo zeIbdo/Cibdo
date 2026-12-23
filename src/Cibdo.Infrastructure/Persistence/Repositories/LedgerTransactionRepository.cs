@@ -21,15 +21,15 @@ public sealed class LedgerTransactionRepository : ILedgerTransactionRepository
             .Include(t => t.Entries)
             .FirstOrDefaultAsync(t => t.InitiatedBy == initiatedBy && t.IdempotencyKey == idempotencyKey, cancellationToken);
 
-    public Task<long> SumTransfersSinceAsync(
+    public Task<long> SumOutgoingSinceAsync(
         Guid initiatedBy,
         string currency,
         DateTimeOffset since,
         CancellationToken cancellationToken = default) =>
         _dbContext.LedgerTransactions
             .Where(t => t.InitiatedBy == initiatedBy
-                && t.Type == TransactionType.Transfer
-                && t.Status == TransactionStatus.Completed
+                && (t.Type == TransactionType.Transfer || t.Type == TransactionType.Withdrawal)
+                && (t.Status == TransactionStatus.Completed || t.Status == TransactionStatus.Pending)
                 && t.Currency == currency
                 && t.CreatedAt > since)
             .SumAsync(t => t.Amount, cancellationToken);

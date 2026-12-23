@@ -28,4 +28,11 @@ public sealed class SimulatedPaymentProvider : IPaymentProvider
 
         return Task.FromResult(providerReference);
     }
+
+    public Task<string> RequestPayoutAsync(Guid paymentOrderId, Money amount, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+
+        return Task.FromResult($"sim_{Guid.NewGuid():N}");
+    }
 }

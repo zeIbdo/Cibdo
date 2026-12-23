@@ -14,7 +14,7 @@ public static class PaymentOrderErrors
 
     public static readonly Error ProviderReferenceAlreadySet = Error.Conflict("PaymentOrder.ProviderReferenceAlreadySet", "This payment order already has a different provider reference.");
 
-    public static readonly Error InvalidLedgerTransaction = Error.Validation("PaymentOrder.InvalidLedgerTransaction", "A succeeded payment order must point to its ledger transaction.");
+    public static readonly Error InvalidLedgerTransaction = Error.Validation("PaymentOrder.InvalidLedgerTransaction", "The payment order must point to a valid ledger transaction.");
 
     public static readonly Error InvalidFailureCode = Error.Validation("PaymentOrder.InvalidFailureCode", "Failure code must be 1-100 characters.");
 

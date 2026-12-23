@@ -61,6 +61,36 @@ public sealed class PaymentOrder : Entity<Guid>, IHasTimestamps
         return new PaymentOrder(Guid.CreateVersion7(), userId, PaymentOrderType.Deposit, amount, idempotencyKey);
     }
 
+    public static Result<PaymentOrder> CreateWithdrawal(Guid userId, Money amount, string idempotencyKey, Guid ledgerTransactionId)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+
+        if (userId == Guid.Empty)
+        {
+            return PaymentOrderErrors.InvalidUser;
+        }
+
+        if (amount.Amount <= 0)
+        {
+            return PaymentOrderErrors.InvalidAmount;
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > MaxIdempotencyKeyLength)
+        {
+            return PaymentOrderErrors.InvalidIdempotencyKey;
+        }
+
+        if (ledgerTransactionId == Guid.Empty)
+        {
+            return PaymentOrderErrors.InvalidLedgerTransaction;
+        }
+
+        return new PaymentOrder(Guid.CreateVersion7(), userId, PaymentOrderType.Withdrawal, amount, idempotencyKey)
+        {
+            LedgerTransactionId = ledgerTransactionId
+        };
+    }
+
     public Result AttachProviderReference(string providerReference)
     {
         if (string.IsNullOrWhiteSpace(providerReference) || providerReference.Length > MaxProviderReferenceLength)

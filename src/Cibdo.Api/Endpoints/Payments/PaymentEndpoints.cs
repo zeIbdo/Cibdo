@@ -4,6 +4,7 @@ using Cibdo.Api.Extensions;
 using Cibdo.Application.Abstractions.Idempotency;
 using Cibdo.Application.Payments;
 using Cibdo.Application.Payments.CreateDeposit;
+using Cibdo.Application.Payments.CreateWithdrawal;
 using Cibdo.Application.Payments.GetPayment;
 using Cibdo.Domain.Common;
 
@@ -26,6 +27,9 @@ public static class PaymentEndpoints
 
         group.MapPost("/deposits", CreateDepositAsync)
             .WithName("CreateDeposit");
+
+        group.MapPost("/withdrawals", CreateWithdrawalAsync)
+            .WithName("CreateWithdrawal");
 
         group.MapGet("/payments/{id:guid}", GetPaymentAsync)
             .WithName("GetPayment");
@@ -53,6 +57,41 @@ public static class PaymentEndpoints
 
         var result = await sender.Send(
             new CreateDepositCommand(userId, idempotencyKey, request.Currency, request.Amount),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return result.ToProblem();
+        }
+
+        if (result.Value.Replayed)
+        {
+            httpContext.Response.Headers[IdempotencyHeaders.Replayed] = "true";
+        }
+
+        return TypedResults.Accepted($"/api/payments/{result.Value.Payment.Id}", result.Value.Payment);
+    }
+
+    private static async Task<Results<Accepted<PaymentOrderResponse>, UnauthorizedHttpResult, ProblemHttpResult>> CreateWithdrawalAsync(
+        CreateWithdrawalRequest request,
+        [FromHeader(Name = IdempotencyHeaders.Key)] string? idempotencyKey,
+        ClaimsPrincipal user,
+        ISender sender,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return Result.Failure(IdempotencyErrors.KeyMissing).ToProblem();
+        }
+
+        var result = await sender.Send(
+            new CreateWithdrawalCommand(userId, idempotencyKey, request.Currency, request.Amount),
             cancellationToken);
 
         if (result.IsFailure)
