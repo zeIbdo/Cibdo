@@ -109,7 +109,7 @@
 | idempotency_key | varchar(100) | |
 | initiated_by | uuid | nullable (webhooks, jobs), FK → users |
 | provider_reference | varchar(100) | nullable, unique |
-| reverses_transaction_id | uuid | nullable, FK → ledger_transactions |
+| reverses_transaction_id | uuid | nullable, unique, FK → ledger_transactions |
 | failure_code | text | nullable, set only when Failed |
 | created_at | timestamptz | |
 | completed_at | timestamptz | nullable |
@@ -132,13 +132,43 @@ Never updated or deleted.
 - Index: (account_id, created_at)
 - Index: (transaction_id)
 
+## payment_orders
+
+One row per deposit or withdrawal: our conversation with the payment provider. Transfers have none.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PK, sent to the provider as our reference |
+| user_id | uuid | FK → users, restrict |
+| type | varchar(20) | Deposit, Withdrawal |
+| status | varchar(20) | Pending, Succeeded, Failed |
+| currency | char(3) | FK → currencies |
+| amount | bigint | > 0 |
+| idempotency_key | varchar(100) | |
+| provider_reference | varchar(100) | nullable until the provider answers, unique |
+| ledger_transaction_id | uuid | nullable, FK → ledger_transactions; set at once for withdrawals, on success for deposits |
+| failure_code | varchar(100) | nullable, set only when Failed |
+| created_at | timestamptz | |
+| updated_at | timestamptz | nullable |
+| completed_at | timestamptz | nullable |
+
+- Unique: (user_id, idempotency_key)
+
+## processed_webhooks
+
+Ids of webhooks already handled, so a repeated delivery does nothing.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | varchar(100) | PK, the `webhook-id` header |
+| received_at | timestamptz | |
+
 ---
 
 ## Later phases
 
 | Table | When |
 |---|---|
-| webhook_events | Deposit phase (provider_event_id unique, payload jsonb) |
 | audit_log | Admin phase |
 | outbox_messages | After transfers and tests |
 | fee_rules + `fee_amount` column + `fees-XXX` system accounts | Fees (post-v1) |

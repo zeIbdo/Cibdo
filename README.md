@@ -17,7 +17,7 @@ Cibdo lets users hold money in several currencies, send it to each other by user
 
 The design follows the way real payment companies build ledgers: Modern Treasury's ledger series, Square's Books, Stripe's Ledger, and Martin Fowler's accounting patterns. See [References](#references).
 
-> **Status:** active development. Authentication, wallets, peer-to-peer transfers and transaction history work end to end, covered by unit tests and by integration tests against a real PostgreSQL, and checked by CI on every push. Deposits and withdrawals come next. Track progress in the [Roadmap](#roadmap).
+> **Status:** active development. Authentication, wallets, peer-to-peer transfers, transaction history, deposits and withdrawals work end to end, covered by unit tests and by integration tests against a real PostgreSQL, and checked by CI on every push. The payment provider is simulated: no real money moves. Admin and support tools come next. Track progress in the [Roadmap](#roadmap).
 
 ## Contents
 
@@ -25,6 +25,7 @@ The design follows the way real payment companies build ledgers: Modern Treasury
 - [Architecture](#architecture)
 - [Ledger design](#ledger-design)
 - [Correctness and concurrency](#correctness-and-concurrency)
+- [Payments and webhooks](#payments-and-webhooks)
 - [Authentication](#authentication)
 - [Engineering practices](#engineering-practices)
 - [Getting started](#getting-started)
@@ -59,7 +60,11 @@ The design follows the way real payment companies build ledgers: Modern Treasury
 | `GET /api/wallets/me`, `GET /api/currencies`, opening accounts in more currencies | Done |
 | Peer-to-peer transfers with row locking, idempotency keys and a rolling 24-hour limit | Done |
 | Transaction history with filters and keyset (cursor) pagination; transfer details; notes on transfers | Done |
-| Deposits and withdrawals through a simulated provider, confirmed by signed webhooks | Planned |
+| Deposits through a payment provider, credited when its signed webhook confirms them | Done |
+| Withdrawals that hold the money at once and return it with a reversal if the payout fails | Done |
+| Webhook endpoint with HMAC-SHA256 signatures, replay protection and deduplication (Standard Webhooks) | Done |
+| Simulated payment provider that sends signed webhooks from a background service | Done |
+| Rate limit of 30 money requests a minute per user, on top of the per-IP limits | Done |
 | Admin and support tools: freeze wallets, reverse transfers, change tiers, audit log | Planned |
 | Transactional outbox for reliable events | Planned |
 | Two-factor authentication with authenticator apps | Post-v1 |
@@ -84,7 +89,7 @@ flowchart LR
 ```
 
 - **CQRS** with the source-generated [Mediator](https://github.com/martinothamar/Mediator) library. Handlers are discovered at compile time, so a missing handler shows up as a build warning, and with warnings as errors the build fails.
-- **Domain-Driven Design (tactical patterns).** Aggregates (User, Wallet, Account, LedgerTransaction with its entries, Tier with its limits, RefreshToken) protect their own rules: private setters, static `Create` factories that validate input, and methods like `Account.Apply` or `RefreshToken.Rotate` that refuse invalid state changes. `Money` is a value object. Aggregates reference each other by ID only, each aggregate root has its own repository, and expected failures are domain errors. Strategic DDD isn't applied, because the wallet is one bounded context.
+- **Domain-Driven Design (tactical patterns).** Aggregates (User, Wallet, Account, LedgerTransaction with its entries, Tier with its limits, PaymentOrder, RefreshToken) protect their own rules: private setters, static `Create` factories that validate input, and methods like `Account.Apply` or `RefreshToken.Rotate` that refuse invalid state changes. `Money` is a value object. Aggregates reference each other by ID only, each aggregate root has its own repository, and expected failures are domain errors. Strategic DDD isn't applied, because the wallet is one bounded context.
 - **Result pattern** for expected failures. Handlers return `Result<T>` with typed errors such as `Money.NegativeAmount` or `Account.InsufficientBalance`; each `ErrorType` maps to an HTTP status code at the API edge, and errors leave the API as RFC 9457 ProblemDetails with a machine-readable `code`. Exceptions mean bugs.
 - **Validation pipeline.** FluentValidation validators run in a Mediator pipeline behavior before every handler. A failure comes back as a `Result` holding a `ValidationError`, not as an exception, and leaves the API as a 400 with the errors grouped by field. The behavior creates the typed failure through a static abstract interface member (`IFailureFactory<T>`), the same pattern as .NET's `IParsable<T>`, so no reflection is involved.
 - **Repository per aggregate root** plus a unit of work for commands. The repository owns loading a whole aggregate and the row-locking SQL, so handlers read as business steps. Read queries (history, lists) bypass repositories and project straight from EF.
@@ -101,6 +106,8 @@ erDiagram
     USER ||--o{ REFRESH_TOKEN : "signs in with"
     WALLET ||--o{ ACCOUNT : "one per currency"
     CURRENCY ||--o{ ACCOUNT : "denominates"
+    USER ||--o{ PAYMENT_ORDER : "requests"
+    PAYMENT_ORDER |o--o| LEDGER_TRANSACTION : "settled by"
     LEDGER_TRANSACTION ||--|{ ENTRY : "contains"
     ACCOUNT ||--o{ ENTRY : "posted to"
 ```
@@ -140,7 +147,7 @@ sequenceDiagram
     H->>DB: INSERT recipient account ... ON CONFLICT DO NOTHING
     H->>DB: SELECT both accounts ORDER BY id FOR UPDATE
     H->>DB: Key used before? (a parallel retry may have just finished)
-    H->>DB: Sum of transfers in the last 24 hours
+    H->>DB: Sum of transfers and withdrawals in the last 24 hours
     H->>H: Check daily limit and balance
     H->>DB: INSERT ledger transaction + 2 entries, UPDATE both balances
     H->>DB: COMMIT
@@ -150,10 +157,38 @@ sequenceDiagram
 - **Pessimistic row locks**, always taken in ID order, so two opposite transfers between the same users can't deadlock.
 - **Read Committed isolation.** The row locks provide the safety, which avoids the generic retry handling Serializable would need.
 - **Idempotency keys** on every money-moving request, unique per user, so a retried request never moves money twice. Following the IETF Idempotency-Key draft: a missing key is a 400, a key reused with different data is a 422, and a retry gets the original 201 back with `Idempotent-Replayed: true`.
-- **Limits inside the lock.** The daily limit is a rolling 24 hours, summed while both accounts are locked, so two parallel transfers can't both slip under it.
-- **Race-tested.** Integration tests fire 20 transfers at once at an account that can afford 10, send transfers in both directions at the same moment, and repeat one idempotency key 5 times in parallel: exactly 10 succeed, nothing deadlocks, and the money moves once.
-- **Database constraints as a backstop:** `CHECK (balance >= 0)`, `CHECK` constraints on every enum column, unique keys on usernames, emails and provider references.
+- **Limits inside the lock.** The daily limit is a rolling 24 hours shared by transfers and withdrawals, summed while the accounts are locked, so two parallel requests can't both slip under it.
+- **Race-tested.** Integration tests fire 20 transfers at once at an account that can afford 10, send transfers in both directions at the same moment, and repeat one idempotency key 5 times in parallel: exactly 10 succeed, nothing deadlocks, and the money moves once. Withdrawals get the same treatment.
+- **Database constraints as a backstop:** `CHECK (balance >= 0)`, `CHECK` constraints on every enum column, unique keys on usernames, emails and provider references, and at most one reversal per transaction.
 - **Uniqueness races.** Registration checks usernames, emails and phone numbers up front for friendly errors, but the unique indexes are the real guarantee. When two requests race, Infrastructure translates Postgres error `23505` into an application-level exception (Application never references Npgsql), and the handler re-runs its checks to return the exact 409.
+
+## Payments and webhooks
+
+Money enters and leaves through a payment provider behind the `IPaymentProvider` interface. A provider answers later, not at once, so a request returns 202 Accepted with a payment order to poll at `GET /api/payments/{id}`, and the outcome arrives as a webhook.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as Cibdo API
+    participant P as Payment provider
+
+    C->>A: POST /api/withdrawals + Idempotency-Key
+    A->>A: One DB transaction: lock accounts, check limit and balance, hold the money, save the payment order
+    A->>P: Request payout with our order id
+    A-->>C: 202 Accepted, Location: /api/payments/{id}
+    P->>A: Signed webhook: withdrawal.succeeded or withdrawal.failed
+    A->>A: One DB transaction: record webhook id, lock order, complete or reverse the hold
+    A-->>P: 200 OK
+```
+
+- **Payment orders are separate from the ledger.** An order tracks the conversation with the provider; the ledger records only balance changes. A deposit reaches the ledger when the provider confirms it.
+- **Withdrawals hold the money first.** The amount leaves the balance as a pending ledger transaction before the provider is called, so it can't be spent while the payout is on its way. Success completes that transaction; failure posts a reversal with the opposite entries.
+- **The provider is called after the commit**, so a slow provider never keeps account rows locked, and every payout has a record before it is requested.
+- **Signed webhooks**, following the [Standard Webhooks](https://www.standardwebhooks.com/) spec: HMAC-SHA256 over the webhook id, timestamp and raw body, compared in constant time. Timestamps more than 5 minutes off are rejected, and several signatures are accepted so the secret can be rotated.
+- **Each webhook takes effect once.** Its id is recorded in the same database transaction as the money movement (the inbox pattern), the payment order is locked while it is processed, and a finished order ignores later events.
+- **Simulated provider.** It runs inside the API and sends real signed webhooks to the public endpoint after 3 seconds, with retries. Amounts ending in 13 (such as 50.13) fail, so both outcomes can be tried by hand.
+
+Known gap: if the call to the provider fails, or its webhook never arrives, the order stays pending. A reconciliation job that asks the provider about old pending orders is planned.
 
 ## Authentication
 
@@ -168,7 +203,7 @@ The core flows are done. Email-based flows (forgot password, email verification,
 - **Current user** (`GET /api/users/me`) takes the user id from the token and reads the profile from the database, so a changed role or status shows at once.
 - **Change password** (`POST /api/auth/change-password`) requires the current password, so a stolen access token can't take over the account, and wrong attempts count toward the lockout. On success every session on every device is revoked and the current device gets fresh tokens. Hashes made with an older iteration count are upgraded at the next login.
 - **Breached passwords.** New passwords at registration and password change are checked against Have I Been Pwned's Pwned Passwords with k-anonymity: only the first 5 characters of the password's SHA-1 hash leave the server, and padded responses hide even which prefix was asked. If the service is unreachable, the check is skipped and logged, so registration never depends on a third party.
-- **Rate limiting** per client IP with sliding windows: 10 requests a minute for login, register and change password, 30 for refresh and logout, 100 for everything else. The limiter runs before authentication, so requests with forged tokens are counted too. Over the limit, the API returns 429 with `Retry-After`.
+- **Rate limiting** per client IP with sliding windows: 10 requests a minute for login, register and change password, 30 for refresh and logout, 100 for everything else. Transfers, deposits and withdrawals also share a limit of 30 a minute per user, because a stolen token can be used from many IPs. The limiter runs after authentication, to know the user, and before authorization, so requests with forged tokens are counted too. Over the limit, the API returns 429 with `Retry-After`.
 
 ## Engineering practices
 
@@ -204,6 +239,10 @@ dotnet user-secrets set "ConnectionStrings:Default" \
 
 dotnet run tools/GenerateSigningKey.cs   # creates a JWT signing key and stores it in user-secrets
 
+dotnet user-secrets set "PaymentProvider:WebhookSecret" \
+  "whsec_$(openssl rand -base64 32)" \
+  --project src/Cibdo.Api
+
 dotnet tool restore
 dotnet ef database update --project src/Cibdo.Infrastructure --startup-project src/Cibdo.Api
 dotnet run --project src/Cibdo.Api --launch-profile https
@@ -217,9 +256,9 @@ Then open `https://localhost:7273/scalar` to browse and call the API.
 dotnet test
 ```
 
-Unit tests in `tests/Cibdo.UnitTests` cover the domain rules (money arithmetic, posting by normal balance, balanced transfers, wallet lifecycle, tier limits, user validation, login lockout, refresh token rotation), the validators and the validation pipeline behavior.
+Unit tests in `tests/Cibdo.UnitTests` cover the domain rules (money arithmetic, posting by normal balance, balanced transfers, wallet lifecycle, tier limits, user validation, login lockout, refresh token rotation, payment orders, withdrawal holds and reversals), webhook signatures, the validators and the validation pipeline behavior.
 
-Integration tests in `tests/Cibdo.IntegrationTests` run the real API in memory (`WebApplicationFactory`) against PostgreSQL 18 started by Testcontainers, so Docker must be running. They call the API over HTTP like a client would and cover registration, login, lockout, refresh token rotation and reuse detection, logout, change password, forged JWTs, rate limiting, wallets, currencies and transfers, including the race tests above. Time-based rules use `FakeTimeProvider`.
+Integration tests in `tests/Cibdo.IntegrationTests` run the real API in memory (`WebApplicationFactory`) against PostgreSQL 18 started by Testcontainers, so Docker must be running. They call the API over HTTP like a client would and cover registration, login, lockout, refresh token rotation and reuse detection, logout, change password, forged JWTs, rate limiting, wallets, currencies, transfers, deposits, withdrawals and webhooks (forged, replayed, duplicated and out of order), including the race tests above. Time-based rules use `FakeTimeProvider`.
 
 ## Project structure
 
@@ -231,9 +270,9 @@ Cibdo/
 │   ├── decisions.md            design decisions and the reasons behind them
 │   └── schema.md               tables, constraints and ledger flows
 ├── src/
-│   ├── Cibdo.Domain/           aggregates grouped by folder: Users, Wallets, Accounts, Ledger, Tiers, Currencies, RefreshTokens
+│   ├── Cibdo.Domain/           aggregates grouped by folder: Users, Wallets, Accounts, Ledger, Tiers, Currencies, Payments, RefreshTokens
 │   ├── Cibdo.Application/      use cases (commands and queries) and their handlers
-│   ├── Cibdo.Infrastructure/   DbContext, EF configurations, migrations, repositories, interceptors
+│   ├── Cibdo.Infrastructure/   DbContext, EF configurations, migrations, repositories, interceptors, payment provider
 │   └── Cibdo.Api/              Minimal API host
 ├── tests/
 │   ├── Cibdo.UnitTests/
@@ -256,8 +295,9 @@ Cibdo/
 - [x] Endpoints for wallet and balances
 - [x] Peer-to-peer transfers with locking and idempotency
 - [x] Transaction history with filters and pagination
-- [ ] Deposits and withdrawals via simulated provider and signed webhooks
+- [x] Deposits and withdrawals via simulated provider and signed webhooks
 - [ ] Admin and support role, security audit log
+- [ ] Reconciliation job for payment orders that stay pending
 - [x] Integration tests with Testcontainers, running in CI
 - [ ] Dockerfile for the API, health checks, image published to GitHub Container Registry
 - [ ] Dependabot and CodeQL
@@ -280,6 +320,11 @@ Material that shaped the design:
 - Martin Kleppmann: [Accounting for computer scientists](https://martin.kleppmann.com/2011/03/07/accounting-for-computer-scientists.html)
 - Open-source ledgers: [Blnk](https://github.com/blnkfinance/blnk), [Formance Ledger](https://github.com/formancehq/ledger)
 - PostgreSQL docs: [numeric types](https://www.postgresql.org/docs/current/datatype-numeric.html), [constraints](https://www.postgresql.org/docs/current/ddl-constraints.html), [transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html), [explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html)
+
+Payments:
+
+- [Standard Webhooks](https://www.standardwebhooks.com/)
+- [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) (IETF draft)
 
 Security and authentication:
 
