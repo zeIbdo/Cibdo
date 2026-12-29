@@ -282,6 +282,7 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_ledger_transactions_provider_reference");
 
                     b.HasIndex("ReversesTransactionId")
+                        .IsUnique()
                         .HasDatabaseName("ix_ledger_transactions_reverses_transaction_id");
 
                     b.HasIndex("InitiatedBy", "IdempotencyKey")

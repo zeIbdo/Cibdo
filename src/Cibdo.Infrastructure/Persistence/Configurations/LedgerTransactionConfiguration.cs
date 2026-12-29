@@ -44,6 +44,8 @@ public sealed class LedgerTransactionConfiguration : IEntityTypeConfiguration<Le
         builder.Property(t => t.ProviderReference).HasMaxLength(LedgerTransaction.MaxProviderReferenceLength);
         builder.HasIndex(t => t.ProviderReference).IsUnique();
 
+        builder.HasIndex(t => t.ReversesTransactionId).IsUnique();
+
         builder.HasOne<LedgerTransaction>()
             .WithMany()
             .HasForeignKey(t => t.ReversesTransactionId)
