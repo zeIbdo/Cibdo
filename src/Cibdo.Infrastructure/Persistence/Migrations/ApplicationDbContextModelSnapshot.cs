@@ -115,6 +115,51 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cibdo.Domain.Audit.AuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("TargetUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_entries");
+
+                    b.HasIndex("AdminId")
+                        .HasDatabaseName("ix_audit_entries_admin_id");
+
+                    b.HasIndex("TargetUserId", "CreatedAt")
+                        .HasDatabaseName("ix_audit_entries_target_user_id_created_at");
+
+                    b.ToTable("audit_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_entries_action", "action IN ('WalletFrozen', 'WalletUnfrozen')");
+                        });
+                });
+
             modelBuilder.Entity("Cibdo.Domain.Currencies.Currency", b =>
                 {
                     b.Property<string>("Id")
@@ -703,6 +748,23 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         .HasForeignKey("WalletId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_accounts_wallets_wallet_id");
+                });
+
+            modelBuilder.Entity("Cibdo.Domain.Audit.AuditEntry", b =>
+                {
+                    b.HasOne("Cibdo.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_entries_users_admin_id");
+
+                    b.HasOne("Cibdo.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_entries_users_target_user_id");
                 });
 
             modelBuilder.Entity("Cibdo.Domain.Ledger.Entry", b =>

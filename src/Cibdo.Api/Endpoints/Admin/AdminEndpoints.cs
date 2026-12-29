@@ -1,8 +1,14 @@
-﻿using Cibdo.Api.Authorization;
+﻿using System.Security.Claims;
+
+using Cibdo.Api.Authorization;
 using Cibdo.Api.Extensions;
+using Cibdo.Application.Audit;
+using Cibdo.Application.Audit.GetUserAudit;
 using Cibdo.Application.Transactions;
 using Cibdo.Application.Transactions.GetMyTransactions;
 using Cibdo.Application.Users.FindUser;
+using Cibdo.Application.Wallets.FreezeWallet;
+using Cibdo.Application.Wallets.UnfreezeWallet;
 
 using Mediator;
 
@@ -26,7 +32,62 @@ public static class AdminEndpoints
         group.MapGet("/users/{userId:guid}/transactions", GetUserTransactionsAsync)
             .WithName("GetUserTransactions");
 
+        group.MapGet("/users/{userId:guid}/audit", GetUserAuditAsync)
+            .WithName("GetUserAudit");
+
+        group.MapPost("/users/{userId:guid}/wallet/freeze", FreezeWalletAsync)
+            .WithName("FreezeWallet");
+
+        group.MapPost("/users/{userId:guid}/wallet/unfreeze", UnfreezeWalletAsync)
+            .WithName("UnfreezeWallet");
+
         return app;
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> FreezeWalletAsync(
+        Guid userId,
+        AdminActionRequest request,
+        ClaimsPrincipal user,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } adminId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await sender.Send(new FreezeWalletCommand(adminId, userId, request.Reason), cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> UnfreezeWalletAsync(
+        Guid userId,
+        AdminActionRequest request,
+        ClaimsPrincipal user,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } adminId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await sender.Send(new UnfreezeWalletCommand(adminId, userId, request.Reason), cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<AuditPage>, ProblemHttpResult>> GetUserAuditAsync(
+        Guid userId,
+        ISender sender,
+        int? limit,
+        string? cursor,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetUserAuditQuery(userId, limit, cursor), cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.Ok(result.Value);
     }
 
     private static async Task<Results<Ok<UserOverview>, ProblemHttpResult>> FindUserAsync(

@@ -22,6 +22,10 @@ public sealed record UserOverviewBody(
     string Tier,
     WalletBody? Wallet);
 
+public sealed record AuditPageBody(IReadOnlyList<AuditEntryBody> Items, string? NextCursor);
+
+public sealed record AuditEntryBody(Guid Id, string Admin, string Action, string Reason, DateTimeOffset CreatedAt);
+
 public sealed record WalletBody(Guid Id, string Status, IReadOnlyList<AccountBody> Accounts);
 
 public sealed record AccountBody(Guid Id, string Currency, long Balance);

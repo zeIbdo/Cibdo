@@ -1,5 +1,6 @@
 ﻿using Cibdo.Application.Abstractions.Data;
 using Cibdo.Domain.Accounts;
+using Cibdo.Domain.Audit;
 using Cibdo.Domain.Currencies;
 using Cibdo.Domain.Ledger;
 using Cibdo.Domain.Payments;
@@ -38,6 +39,8 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
 
     public DbSet<ProcessedWebhook> ProcessedWebhooks => Set<ProcessedWebhook>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {

@@ -140,6 +140,8 @@ One line per decision and why. Add new ones at the bottom of their section.
 - One role, Admin. A weaker support role can come later.
 - The first admin is made on the server: register normally, then run `dotnet run --project src/Cibdo.Api -- make-admin <username or email>`. No endpoint grants the role, and there is no default admin password to forget about.
 - Admin endpoints live under `/api/admin` behind one policy. It checks the role in the token first, then asks the database whether the user is still an active admin, so removing the role works at once instead of when the 15-minute token expires. Normal endpoints trust the token alone.
+- Every change an admin makes writes an `audit_entries` row: who, what, which user, when and a required reason. It is saved in the same database transaction as the change, so neither can exist without the other. The code can only add and read entries; nothing updates or deletes them. Lookups are not recorded yet.
+- Freezing stops new money requests. A transfer that already passed its status check at that moment still completes.
 
 ## Testing
 
