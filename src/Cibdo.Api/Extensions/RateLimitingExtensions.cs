@@ -9,10 +9,12 @@ public static class RateLimitingExtensions
 {
     public const string AuthStrictPolicy = "auth-strict";
     public const string AuthPolicy = "auth";
+    public const string MoneyPolicy = "money";
 
     private const int GlobalPermitsPerMinute = 100;
     private const int AuthStrictPermitsPerMinute = 10;
     private const int AuthPermitsPerMinute = 30;
+    private const int MoneyPermitsPerMinute = 30;
 
     private static readonly TimeSpan WindowLength = TimeSpan.FromMinutes(1);
 
@@ -30,14 +32,28 @@ public static class RateLimitingExtensions
 
             options.AddPolicy(AuthStrictPolicy, context => PerClientIp(context, AuthStrictPermitsPerMinute));
             options.AddPolicy(AuthPolicy, context => PerClientIp(context, AuthPermitsPerMinute));
+            options.AddPolicy(MoneyPolicy, context => PerUser(context, MoneyPermitsPerMinute));
         });
 
         return services;
     }
 
     private static RateLimitPartition<string> PerClientIp(HttpContext context, int permitsPerMinute) =>
+        SlidingWindow(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", permitsPerMinute);
+
+    private static RateLimitPartition<string> PerUser(HttpContext context, int permitsPerMinute)
+    {
+        var userId = context.User.GetUserId();
+        if (userId is null)
+        {
+            return PerClientIp(context, permitsPerMinute);
+        }
+        return SlidingWindow(userId.Value.ToString(), permitsPerMinute);
+    }
+
+    private static RateLimitPartition<string> SlidingWindow(string partitionKey, int permitsPerMinute) =>
         RateLimitPartition.GetSlidingWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey,
             _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = permitsPerMinute,

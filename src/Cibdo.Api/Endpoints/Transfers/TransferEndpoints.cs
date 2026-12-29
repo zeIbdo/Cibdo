@@ -25,7 +25,8 @@ public static class TransferEndpoints
             .RequireAuthorization();
 
         group.MapPost("/", CreateTransferAsync)
-            .WithName("CreateTransfer");
+            .WithName("CreateTransfer")
+            .RequireRateLimiting(RateLimitingExtensions.MoneyPolicy);
 
         group.MapGet("/{id:guid}", GetTransferAsync)
             .WithName("GetTransfer");

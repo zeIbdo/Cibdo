@@ -26,10 +26,12 @@ public static class PaymentEndpoints
             .RequireAuthorization();
 
         group.MapPost("/deposits", CreateDepositAsync)
-            .WithName("CreateDeposit");
+            .WithName("CreateDeposit")
+            .RequireRateLimiting(RateLimitingExtensions.MoneyPolicy);
 
         group.MapPost("/withdrawals", CreateWithdrawalAsync)
-            .WithName("CreateWithdrawal");
+            .WithName("CreateWithdrawal")
+            .RequireRateLimiting(RateLimitingExtensions.MoneyPolicy);
 
         group.MapGet("/payments/{id:guid}", GetPaymentAsync)
             .WithName("GetPayment");
