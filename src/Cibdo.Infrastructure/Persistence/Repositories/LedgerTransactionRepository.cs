@@ -13,6 +13,11 @@ public sealed class LedgerTransactionRepository : ILedgerTransactionRepository
         _dbContext = dbContext;
     }
 
+    public Task<LedgerTransaction?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _dbContext.LedgerTransactions
+            .Include(t => t.Entries)
+            .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+
     public Task<LedgerTransaction?> GetByIdempotencyKeyAsync(
         Guid initiatedBy,
         string idempotencyKey,

@@ -93,13 +93,52 @@ public sealed class ProcessPaymentWebhookCommandHandler : ICommandHandler<Proces
         {
             return Result.Success();
         }
-        if (command.EventType == PaymentWebhookEventTypes.DepositSucceeded)
+
+        var failureCode = command.FailureCode ?? DefaultFailureCode;
+
+        return command.EventType switch
         {
-            return await SettleDepositAsync(order, now, cancellationToken);
+            PaymentWebhookEventTypes.DepositSucceeded => await SettleDepositAsync(order, now, cancellationToken),
+            PaymentWebhookEventTypes.DepositFailed => order.MarkFailed(failureCode, now),
+            PaymentWebhookEventTypes.WithdrawalSucceeded => await CompleteWithdrawalAsync(order, now, cancellationToken),
+            PaymentWebhookEventTypes.WithdrawalFailed => await ReverseWithdrawalAsync(order, failureCode, now, cancellationToken),
+            _ => throw new InvalidOperationException($"Unhandled payment event type {command.EventType}.")
+        };
+    }
+
+    private async Task<Result> CompleteWithdrawalAsync(PaymentOrder order, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var hold = await GetHoldAsync(order, cancellationToken);
+        var result = hold.Complete(now);
+        if (result.IsFailure)
+        {
+            return result.Error;
         }
+        return order.MarkSucceeded(hold.Id, now);
+    }
 
-        return order.MarkFailed(command.FailureCode ?? DefaultFailureCode, now);
+    private async Task<Result> ReverseWithdrawalAsync(PaymentOrder order, string failureCode, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var hold = await GetHoldAsync(order, cancellationToken);
+        var lockedAccounts = await _accountRepository.LockAsync(hold.Entries.Select(e => e.AccountId).ToList(), cancellationToken);
+        var cashAccount = lockedAccounts.Single(a => a.IsSystem);
+        var walletAccount = lockedAccounts.Single(a => a.IsSystem == false);
+        var result = hold.Reverse(walletAccount, cashAccount, now);
+        if (result.IsFailure)
+        {
+            return result.Error;
+        }
+        _ledgerTransactionRepository.Add(result.Value);
+        return order.MarkFailed(failureCode, now);
+    }
 
+    private async Task<LedgerTransaction> GetHoldAsync(PaymentOrder order, CancellationToken cancellationToken)
+    {
+        var hold = order.LedgerTransactionId is { } holdId
+            ? await _ledgerTransactionRepository.GetByIdAsync(holdId, cancellationToken)
+            : null;
+
+        return hold ?? throw new InvalidOperationException($"Withdrawal {order.Id} has no ledger transaction.");
     }
 
     private async Task<Result> SettleDepositAsync(PaymentOrder order, DateTimeOffset now, CancellationToken cancellationToken)

@@ -23,6 +23,8 @@ public static class PaymentApi
 {
     public const string DepositSucceeded = "deposit.succeeded";
     public const string DepositFailed = "deposit.failed";
+    public const string WithdrawalSucceeded = "withdrawal.succeeded";
+    public const string WithdrawalFailed = "withdrawal.failed";
     public const string WebhookPath = "/api/webhooks/payment-provider";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -87,6 +89,15 @@ public static class PaymentApi
 
         return await response.Content.ReadFromJsonAsync<PaymentBody>(cancellationToken)
             ?? throw new InvalidOperationException("The deposit response has no body.");
+    }
+
+    public static async Task<PaymentBody> StartWithdrawalAsync(HttpClient client, string currency, long amount, CancellationToken cancellationToken)
+    {
+        using var response = await RequestWithdrawalAsync(client, currency, amount, cancellationToken);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+
+        return await response.Content.ReadFromJsonAsync<PaymentBody>(cancellationToken)
+            ?? throw new InvalidOperationException("The withdrawal response has no body.");
     }
 
     public static async Task<PaymentBody> GetPaymentAsync(HttpClient client, Guid paymentOrderId, CancellationToken cancellationToken)

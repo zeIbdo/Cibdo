@@ -127,6 +127,13 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Webhook answers: 401 for a missing or wrong signature or a stale timestamp; 400 for a body that isn't a payment event or doesn't match its order; 404 for an unknown order; 200 for processed, duplicate and unknown event types (acknowledged and ignored, as providers recommend). The endpoint needs no JWT and is excluded from the per-IP rate limiter, since all provider traffic comes from a few IPs.
 - The simulated provider runs inside the API: it answers with a reference, waits a few seconds (`PaymentProvider:SimulatedDelay`), then sends a signed webhook to `PaymentProvider:WebhookUrl` from a background service, retrying up to 3 times like a real provider. Amounts ending in 13 (minor units, so 50.13) are declined, the way Stripe's test cards trigger failures. Integration tests replace it with a fake and send signed webhooks themselves. A real provider in test mode (for example Stripe) can be added later as another `IPaymentProvider`; real money is out of scope, because moving it needs a license.
 
+## Withdrawals
+
+- `POST /api/withdrawals` works like a deposit from the outside (202, `Idempotency-Key`, a payment order to poll), but the money leaves the balance at once: a pending ledger transaction debits the user and credits the cash account, saved together with the payment order. Waiting for the webhook instead would let the user spend money that is already on its way out.
+- The account rows are locked first, then the idempotency key is checked again, then the limit and the balance. The provider is called after the commit: a slow provider must not hold the cash account's lock, and every payout must have a record on our side before it is requested.
+- Withdrawals and transfers share one per-operation maximum and one rolling 24-hour limit. Pending withdrawals count, reversed ones don't.
+- `withdrawal.succeeded` moves nothing, it only completes the pending transaction. `withdrawal.failed` posts a reversal: a new transaction with the opposite entries, linked by `reverses_transaction_id`. The original entries are never changed or deleted. The money comes back even if the wallet was frozen in the meantime, because it still belongs to the user.
+
 ## Testing
 
 - Unit tests cover domain rules, validators and pipeline behavior. Integration tests cover everything that crosses HTTP or the database.
