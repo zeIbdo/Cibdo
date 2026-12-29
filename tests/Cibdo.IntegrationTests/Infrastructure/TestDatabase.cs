@@ -54,6 +54,16 @@ public static class TestDatabase
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public static async Task RemoveAdminRoleAsync(ApiFixture api, Guid userId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+
+        await using var dbContext = api.CreateDbContext();
+        await dbContext.Database.ExecuteSqlAsync(
+            $"UPDATE users SET role = 'User' WHERE id = {userId}",
+            cancellationToken);
+    }
+
     public static async Task FreezeWalletAsync(ApiFixture api, Guid userId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(api);

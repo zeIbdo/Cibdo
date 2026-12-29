@@ -83,6 +83,17 @@ public sealed class User : Entity<Guid>, IHasTimestamps
         Status = UserStatus.Active;
         return Result.Success();
     }
+    public Result MakeAdmin()
+    {
+        if (Role == UserRole.Admin)
+        {
+            return UserErrors.AlreadyAdmin;
+        }
+
+        Role = UserRole.Admin;
+        return Result.Success();
+    }
+
     public Result ChangeTier(Guid tierId)
     {
         if (tierId == Guid.Empty)

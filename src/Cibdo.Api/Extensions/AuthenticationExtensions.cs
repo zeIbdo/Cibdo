@@ -1,6 +1,8 @@
-﻿using Cibdo.Infrastructure.Authentication;
+﻿using Cibdo.Api.Authorization;
+using Cibdo.Infrastructure.Authentication;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -33,7 +35,11 @@ public static class AuthenticationExtensions
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorizationBuilder()
+            .AddPolicy(AdminRequirement.PolicyName, policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(new AdminRequirement()));
+        services.AddScoped<IAuthorizationHandler, AdminRequirementHandler>();
 
         return services;
     }

@@ -5,6 +5,7 @@ using Cibdo.Application.Abstractions.Webhooks;
 using Cibdo.Application.Currencies;
 using Cibdo.Application.Payments;
 using Cibdo.Application.Transactions;
+using Cibdo.Application.Users;
 using Cibdo.Application.Wallets;
 using Cibdo.Domain.Accounts;
 using Cibdo.Domain.Currencies;
@@ -60,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentOrderRepository, PaymentOrderRepository>();
         services.AddScoped<IWebhookInbox, WebhookInbox>();
 
+        services.AddScoped<IUserQueries, UserQueries>();
         services.AddScoped<IWalletQueries, WalletQueries>();
         services.AddScoped<ICurrencyQueries, CurrencyQueries>();
         services.AddScoped<ITransactionQueries, TransactionQueries>();

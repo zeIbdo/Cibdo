@@ -26,5 +26,7 @@ public static class UserErrors
 
     public static readonly Error AlreadyActive = Error.Conflict("User.AlreadyActive", "This user is already active.");
 
+    public static readonly Error AlreadyAdmin = Error.Conflict("User.AlreadyAdmin", "This user is already an admin.");
+
     public static readonly Error NotFound = Error.NotFound("User.NotFound", "The user was not found.");
 }

@@ -135,6 +135,12 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Withdrawals and transfers share one per-operation maximum and one rolling 24-hour limit. Pending withdrawals count, reversed ones don't.
 - `withdrawal.succeeded` moves nothing, it only completes the pending transaction. `withdrawal.failed` posts a reversal: a new transaction with the opposite entries, linked by `reverses_transaction_id`. The original entries are never changed or deleted. The money comes back even if the wallet was frozen in the meantime, because it still belongs to the user.
 
+## Admin
+
+- One role, Admin. A weaker support role can come later.
+- The first admin is made on the server: register normally, then run `dotnet run --project src/Cibdo.Api -- make-admin <username or email>`. No endpoint grants the role, and there is no default admin password to forget about.
+- Admin endpoints live under `/api/admin` behind one policy. It checks the role in the token first, then asks the database whether the user is still an active admin, so removing the role works at once instead of when the 15-minute token expires. Normal endpoints trust the token alone.
+
 ## Testing
 
 - Unit tests cover domain rules, validators and pipeline behavior. Integration tests cover everything that crosses HTTP or the database.
@@ -169,6 +175,7 @@ Deferred on purpose and still required, not optional:
 - Custom `IExceptionHandler` together with Serilog, if logs need more context (user id, trace id) than the default exception handler gives.
 - Forwarded headers with the trusted proxy list when the API is deployed behind a reverse proxy, so rate limiting sees real client IPs.
 - Redis-backed rate limiting if the API ever runs as more than one instance.
+- Recording what a recipient still owes after a reversal was covered by the fraud-loss account, and collecting it later. Balances themselves never go below zero.
 - Cleanup job deleting expired refresh tokens.
 - Possible, not decided: a separate daily limit for withdrawals. In v1 transfers and withdrawals share one rolling 24-hour limit, so one number caps what a stolen account can lose. PayPal and Venmo keep separate limits. It would only be worth it for bank accounts confirmed to belong to the user.
 - Separate payouts-in-transit account. In v1 a withdrawal hold credits the cash account right away, so while a payout is pending the cash account shows less than the provider really holds. An in-transit account per currency would hold that money until the provider confirms the payout, which makes reconciling with the provider's balance exact at any moment.

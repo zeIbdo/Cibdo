@@ -1,3 +1,5 @@
+using Cibdo.Api.CommandLine;
+using Cibdo.Api.Endpoints.Admin;
 using Cibdo.Api.Endpoints.Authentication;
 using Cibdo.Api.Endpoints.Currencies;
 using Cibdo.Api.Endpoints.Payments;
@@ -33,6 +35,11 @@ builder.Services.AddMediator(options =>
 
 var app = builder.Build();
 
+if (args is [MakeAdminCommandLine.Name, var login])
+{
+    return await MakeAdminCommandLine.RunAsync(app.Services, login);
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler();
@@ -59,5 +66,8 @@ app.MapCurrencyEndpoints();
 app.MapTransferEndpoints();
 app.MapPaymentEndpoints();
 app.MapWebhookEndpoints();
+app.MapAdminEndpoints();
 
-app.Run();
+await app.RunAsync();
+
+return 0;

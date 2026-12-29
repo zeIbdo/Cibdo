@@ -13,6 +13,15 @@ public sealed record CurrentUserBody(
     string Status,
     DateTimeOffset CreatedAt);
 
+public sealed record UserOverviewBody(
+    Guid Id,
+    string Username,
+    string Email,
+    string Role,
+    string Status,
+    string Tier,
+    WalletBody? Wallet);
+
 public sealed record WalletBody(Guid Id, string Status, IReadOnlyList<AccountBody> Accounts);
 
 public sealed record AccountBody(Guid Id, string Currency, long Balance);

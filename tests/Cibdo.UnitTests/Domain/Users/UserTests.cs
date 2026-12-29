@@ -11,6 +11,26 @@ public class UserTests
         User.Create("ali", "ali@mail.com", PasswordHash, TierId, phone).Value;
 
     [Fact]
+    public void MakeAdmin_RegularUser_BecomesAdmin()
+    {
+        var user = CreateUser();
+
+        var result = user.MakeAdmin();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(UserRole.Admin, user.Role);
+    }
+
+    [Fact]
+    public void MakeAdmin_AlreadyAdmin_ReturnsAlreadyAdmin()
+    {
+        var user = CreateUser();
+        user.MakeAdmin();
+
+        Assert.Equal(UserErrors.AlreadyAdmin, user.MakeAdmin().Error);
+    }
+
+    [Fact]
     public void Create_ValidInput_ReturnsActiveRegularUser()
     {
         var result = User.Create("ali", "ali@mail.com", PasswordHash, TierId);
