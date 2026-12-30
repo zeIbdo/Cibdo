@@ -1,4 +1,5 @@
 ﻿using Cibdo.Domain.Audit;
+using Cibdo.Domain.Ledger;
 using Cibdo.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,11 @@ public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntr
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(e => e.TargetUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<LedgerTransaction>()
+            .WithMany()
+            .HasForeignKey(e => e.LedgerTransactionId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => new { e.TargetUserId, e.CreatedAt });

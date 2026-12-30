@@ -123,7 +123,7 @@ public sealed class ProcessPaymentWebhookCommandHandler : ICommandHandler<Proces
         var lockedAccounts = await _accountRepository.LockAsync(hold.Entries.Select(e => e.AccountId).ToList(), cancellationToken);
         var cashAccount = lockedAccounts.Single(a => a.IsSystem);
         var walletAccount = lockedAccounts.Single(a => a.IsSystem == false);
-        var result = hold.Reverse(walletAccount, cashAccount, now);
+        var result = hold.ReverseWithdrawal(walletAccount, cashAccount, now);
         if (result.IsFailure)
         {
             return result.Error;

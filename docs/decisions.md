@@ -142,6 +142,9 @@ One line per decision and why. Add new ones at the bottom of their section.
 - Admin endpoints live under `/api/admin` behind one policy. It checks the role in the token first, then asks the database whether the user is still an active admin, so removing the role works at once instead of when the 15-minute token expires. Normal endpoints trust the token alone.
 - Every change an admin makes writes an `audit_entries` row: who, what, which user, when and a required reason. It is saved in the same database transaction as the change, so neither can exist without the other. The code can only add and read entries; nothing updates or deletes them. Lookups are not recorded yet.
 - Freezing stops new money requests. A transfer that already passed its status check at that moment still completes.
+- An admin can reverse a completed transfer once, also when the recipient's wallet is frozen. The sender is refunded in full or not at all. If the recipient has already spent the money, the reversal is refused (409), unless the admin chooses to cover the shortfall: then the recipient pays what they have and the rest is debited to the `fraud-loss-XXX` system account, all in one balanced transaction. Covering is never automatic, because a sender and recipient can work together to fake a scam. Rejected: letting balances go negative, which would mean dropping the `balance >= 0` constraint that protects every account.
+- After a covered reversal, wallets hold more than the cash account by the amount in `fraud-loss-XXX`. A real company would add that money from its own funds; v1 has no operation for it.
+- Two admins reversing the same transfer at once are stopped by the unique index on `reverses_transaction_id`.
 
 ## Testing
 

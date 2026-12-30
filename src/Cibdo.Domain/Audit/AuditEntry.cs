@@ -10,6 +10,7 @@ public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
     public Guid AdminId { get; private set; }
     public AuditAction Action { get; private set; }
     public Guid TargetUserId { get; private set; }
+    public Guid? LedgerTransactionId { get; private set; }
     public string Reason { get; private set; }
 
     private AuditEntry()
@@ -17,15 +18,21 @@ public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
         Reason = null!;
     }
 
-    private AuditEntry(Guid id, Guid adminId, AuditAction action, Guid targetUserId, string reason) : base(id)
+    private AuditEntry(Guid id, Guid adminId, AuditAction action, Guid targetUserId, string reason, Guid? ledgerTransactionId) : base(id)
     {
         AdminId = adminId;
         Action = action;
         TargetUserId = targetUserId;
         Reason = reason;
+        LedgerTransactionId = ledgerTransactionId;
     }
 
-    public static Result<AuditEntry> Create(Guid adminId, AuditAction action, Guid targetUserId, string reason)
+    public static Result<AuditEntry> Create(
+        Guid adminId,
+        AuditAction action,
+        Guid targetUserId,
+        string reason,
+        Guid? ledgerTransactionId = null)
     {
         if (adminId == Guid.Empty)
         {
@@ -43,6 +50,6 @@ public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
             return AuditErrors.InvalidReason;
         }
 
-        return new AuditEntry(Guid.CreateVersion7(), adminId, action, targetUserId, trimmedReason);
+        return new AuditEntry(Guid.CreateVersion7(), adminId, action, targetUserId, trimmedReason, ledgerTransactionId);
     }
 }

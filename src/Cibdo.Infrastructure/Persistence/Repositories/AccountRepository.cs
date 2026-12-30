@@ -22,15 +22,11 @@ public sealed class AccountRepository : IAccountRepository
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-    public Task<Guid?> GetCashAccountIdAsync(string currency, CancellationToken cancellationToken = default)
-    {
-        var code = $"cash-{currency}";
+    public Task<Guid?> GetCashAccountIdAsync(string currency, CancellationToken cancellationToken = default) =>
+        GetSystemAccountIdAsync($"cash-{currency}", cancellationToken);
 
-        return _dbContext.Accounts
-            .Where(a => a.Code == code)
-            .Select(a => (Guid?)a.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
+    public Task<Guid?> GetFraudLossAccountIdAsync(string currency, CancellationToken cancellationToken = default) =>
+        GetSystemAccountIdAsync($"fraud-loss-{currency}", cancellationToken);
 
     public Task AddIfMissingAsync(Account account, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
@@ -55,6 +51,12 @@ public sealed class AccountRepository : IAccountRepository
             .FromSql($"SELECT * FROM accounts WHERE id = ANY({ids}) ORDER BY id FOR UPDATE")
             .ToListAsync(cancellationToken);
     }
+
+    private Task<Guid?> GetSystemAccountIdAsync(string code, CancellationToken cancellationToken) =>
+        _dbContext.Accounts
+            .Where(a => a.Code == code)
+            .Select(a => (Guid?)a.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
     public void Add(Account account) => _dbContext.Accounts.Add(account);
 }

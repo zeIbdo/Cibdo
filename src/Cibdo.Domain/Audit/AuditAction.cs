@@ -3,5 +3,6 @@
 public enum AuditAction
 {
     WalletFrozen,
-    WalletUnfrozen
+    WalletUnfrozen,
+    TransferReversed
 }

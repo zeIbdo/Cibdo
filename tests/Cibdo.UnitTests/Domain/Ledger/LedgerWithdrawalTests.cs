@@ -87,11 +87,11 @@ public class LedgerWithdrawalTests
     }
 
     [Fact]
-    public void Reverse_Pending_ReturnsTheMoneyWithOppositeEntries()
+    public void ReverseWithdrawal_Pending_ReturnsTheMoneyWithOppositeEntries()
     {
         var withdrawal = Withdraw(80).Value;
 
-        var result = withdrawal.Reverse(_wallet, _cash, Now);
+        var result = withdrawal.ReverseWithdrawal(_wallet, _cash, Now);
 
         Assert.True(result.IsSuccess);
         AssertBalances(100);
@@ -112,36 +112,36 @@ public class LedgerWithdrawalTests
     }
 
     [Fact]
-    public void Reverse_Twice_ReturnsNotPendingAndPaysBackOnce()
+    public void ReverseWithdrawal_Twice_ReturnsNotPendingAndPaysBackOnce()
     {
         var withdrawal = Withdraw(80).Value;
-        withdrawal.Reverse(_wallet, _cash, Now);
+        withdrawal.ReverseWithdrawal(_wallet, _cash, Now);
 
-        var result = withdrawal.Reverse(_wallet, _cash, Now);
+        var result = withdrawal.ReverseWithdrawal(_wallet, _cash, Now);
 
         Assert.Equal(LedgerErrors.NotPending, result.Error);
         AssertBalances(100);
     }
 
     [Fact]
-    public void Reverse_AlreadyCompleted_ReturnsNotPendingAndMovesNothing()
+    public void ReverseWithdrawal_AlreadyCompleted_ReturnsNotPendingAndMovesNothing()
     {
         var withdrawal = Withdraw(80).Value;
         withdrawal.Complete(Now);
 
-        var result = withdrawal.Reverse(_wallet, _cash, Now);
+        var result = withdrawal.ReverseWithdrawal(_wallet, _cash, Now);
 
         Assert.Equal(LedgerErrors.NotPending, result.Error);
         AssertBalances(20);
     }
 
     [Fact]
-    public void Reverse_IntoAnotherWallet_ReturnsInvalidReversalAccountsAndMovesNothing()
+    public void ReverseWithdrawal_IntoAnotherWallet_ReturnsInvalidReversalAccountsAndMovesNothing()
     {
         var withdrawal = Withdraw(80).Value;
         var stranger = Account.CreateForWallet(Guid.CreateVersion7(), "AZN").Value;
 
-        var result = withdrawal.Reverse(stranger, _cash, Now);
+        var result = withdrawal.ReverseWithdrawal(stranger, _cash, Now);
 
         Assert.Equal(LedgerErrors.InvalidReversalAccounts, result.Error);
         Assert.Equal(0, stranger.Balance);

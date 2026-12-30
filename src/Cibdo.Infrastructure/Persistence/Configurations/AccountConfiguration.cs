@@ -44,16 +44,19 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Ignore(a => a.IsSystem);
 
         builder.HasData(
-            SystemCashAccount(SeedData.CashAznAccountId, "AZN"),
-            SystemCashAccount(SeedData.CashUsdAccountId, "USD"),
-            SystemCashAccount(SeedData.CashEurAccountId, "EUR"));
+            SystemAccount(SeedData.CashAznAccountId, "cash", "AZN"),
+            SystemAccount(SeedData.CashUsdAccountId, "cash", "USD"),
+            SystemAccount(SeedData.CashEurAccountId, "cash", "EUR"),
+            SystemAccount(SeedData.FraudLossAznAccountId, "fraud-loss", "AZN"),
+            SystemAccount(SeedData.FraudLossUsdAccountId, "fraud-loss", "USD"),
+            SystemAccount(SeedData.FraudLossEurAccountId, "fraud-loss", "EUR"));
     }
 
-    private static object SystemCashAccount(Guid id, string currency) => new
+    private static object SystemAccount(Guid id, string purpose, string currency) => new
     {
         Id = id,
         WalletId = (Guid?)null,
-        Code = $"cash-{currency}",
+        Code = $"{purpose}-{currency}",
         Currency = currency,
         NormalBalance = NormalBalance.Debit,
         Balance = 0L,

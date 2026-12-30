@@ -13,6 +13,9 @@ public sealed class WalletRepository : IWalletRepository
         _dbContext = dbContext;
     }
 
+    public Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _dbContext.Wallets.FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
+
     public Task<Wallet?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         _dbContext.Wallets.FirstOrDefaultAsync(w => w.UserId == userId, cancellationToken);
 

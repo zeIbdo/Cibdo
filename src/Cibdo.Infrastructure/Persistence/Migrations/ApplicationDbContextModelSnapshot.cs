@@ -112,6 +112,33 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Currency = "EUR",
                             NormalBalance = "Debit"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193e2a0-0000-7000-8000-000000000201"),
+                            Balance = 0L,
+                            Code = "fraud-loss-AZN",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "AZN",
+                            NormalBalance = "Debit"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193e2a0-0000-7000-8000-000000000202"),
+                            Balance = 0L,
+                            Code = "fraud-loss-USD",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "USD",
+                            NormalBalance = "Debit"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193e2a0-0000-7000-8000-000000000203"),
+                            Balance = 0L,
+                            Code = "fraud-loss-EUR",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "EUR",
+                            NormalBalance = "Debit"
                         });
                 });
 
@@ -135,6 +162,10 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("LedgerTransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ledger_transaction_id");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -151,12 +182,15 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                     b.HasIndex("AdminId")
                         .HasDatabaseName("ix_audit_entries_admin_id");
 
+                    b.HasIndex("LedgerTransactionId")
+                        .HasDatabaseName("ix_audit_entries_ledger_transaction_id");
+
                     b.HasIndex("TargetUserId", "CreatedAt")
                         .HasDatabaseName("ix_audit_entries_target_user_id_created_at");
 
                     b.ToTable("audit_entries", null, t =>
                         {
-                            t.HasCheckConstraint("ck_audit_entries_action", "action IN ('WalletFrozen', 'WalletUnfrozen')");
+                            t.HasCheckConstraint("ck_audit_entries_action", "action IN ('WalletFrozen', 'WalletUnfrozen', 'TransferReversed')");
                         });
                 });
 
@@ -758,6 +792,12 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_audit_entries_users_admin_id");
+
+                    b.HasOne("Cibdo.Domain.Ledger.LedgerTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("LedgerTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audit_entries_ledger_transactions_ledger_transaction_id");
 
                     b.HasOne("Cibdo.Domain.Users.User", null)
                         .WithMany()

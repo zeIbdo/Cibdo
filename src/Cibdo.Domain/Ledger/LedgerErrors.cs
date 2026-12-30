@@ -26,5 +26,11 @@ public static class LedgerErrors
 
     public static readonly Error InvalidReversalAccounts = Error.Validation("Ledger.InvalidReversalAccounts", "A reversal must use the same accounts as the original transaction.");
 
+    public static readonly Error NotReversible = Error.Conflict("Ledger.NotReversible", "Only a completed transfer can be reversed.");
+
+    public static readonly Error AlreadyReversed = Error.Conflict("Ledger.AlreadyReversed", "This transfer has already been reversed.");
+
+    public static readonly Error RecipientBalanceTooLow = Error.Conflict("Ledger.RecipientBalanceTooLow", "The recipient no longer has enough money. Reverse with the shortfall covered to refund the sender anyway.");
+
     public static readonly Error NotPending = Error.Conflict("Ledger.NotPending", "This transaction is already finished.");
 }

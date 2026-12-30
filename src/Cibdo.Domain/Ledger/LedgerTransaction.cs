@@ -242,7 +242,7 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         return Result.Success();
     }
 
-    public Result<LedgerTransaction> Reverse(Account walletAccount, Account cashAccount, DateTimeOffset now)
+    public Result<LedgerTransaction> ReverseWithdrawal(Account walletAccount, Account cashAccount, DateTimeOffset now)
     {
         if (Status != TransactionStatus.Pending)
         {
@@ -280,6 +280,67 @@ public sealed class LedgerTransaction : Entity<Guid>, IHasCreatedAt
         reversal._entries.Add(Entry.Create(reversal.Id, walletAccount.Id, EntryDirection.Credit, amount.Amount));
         reversal.EnsureBalanced();
 
+        Status = TransactionStatus.Reversed;
+        return reversal;
+    }
+
+    public Result<LedgerTransaction> ReverseTransfer(
+        Account senderAccount,
+        Account recipientAccount,
+        Account? fraudLossAccount,
+        DateTimeOffset now)
+    {
+        if (Type != TransactionType.Transfer)
+        {
+            return LedgerErrors.NotReversible;
+        }
+
+        if (Status == TransactionStatus.Reversed)
+        {
+            return LedgerErrors.AlreadyReversed;
+        }
+
+        if (Status != TransactionStatus.Completed)
+        {
+            return LedgerErrors.NotReversible;
+        }
+
+        if (!HasEntry(senderAccount, EntryDirection.Debit) || !HasEntry(recipientAccount, EntryDirection.Credit))
+        {
+            return LedgerErrors.InvalidReversalAccounts;
+        }
+
+        if (fraudLossAccount is not null && (!fraudLossAccount.IsSystem || fraudLossAccount.Currency != Currency))
+        {
+            return LedgerErrors.InvalidReversalAccounts;
+        }
+
+        var taken = Math.Min(recipientAccount.Balance, Amount);
+        var shortfall = Amount - taken;
+        if (shortfall > 0 && fraudLossAccount is null)
+        {
+            return LedgerErrors.RecipientBalanceTooLow;
+        }
+
+        var reversal = new LedgerTransaction(Guid.CreateVersion7(), TransactionType.Reversal, TransactionStatus.Completed, Currency, Amount, idempotencyKey: Id.ToString(), initiatedBy: null, completedAt: now, note: null, providerReference: null);
+        reversal.ReversesTransactionId = Id;
+
+        if (taken > 0)
+        {
+            recipientAccount.Apply(EntryDirection.Debit, Money.Create(taken, Currency).Value);
+            reversal._entries.Add(Entry.Create(reversal.Id, recipientAccount.Id, EntryDirection.Debit, taken));
+        }
+
+        if (shortfall > 0 && fraudLossAccount is not null)
+        {
+            fraudLossAccount.Apply(EntryDirection.Debit, Money.Create(shortfall, Currency).Value);
+            reversal._entries.Add(Entry.Create(reversal.Id, fraudLossAccount.Id, EntryDirection.Debit, shortfall));
+        }
+
+        senderAccount.Apply(EntryDirection.Credit, Money.Create(Amount, Currency).Value);
+        reversal._entries.Add(Entry.Create(reversal.Id, senderAccount.Id, EntryDirection.Credit, Amount));
+
+        reversal.EnsureBalanced();
         Status = TransactionStatus.Reversed;
         return reversal;
     }

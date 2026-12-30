@@ -6,6 +6,7 @@ using Cibdo.Application.Audit;
 using Cibdo.Application.Audit.GetUserAudit;
 using Cibdo.Application.Transactions;
 using Cibdo.Application.Transactions.GetMyTransactions;
+using Cibdo.Application.Transfers.ReverseTransfer;
 using Cibdo.Application.Users.FindUser;
 using Cibdo.Application.Wallets.FreezeWallet;
 using Cibdo.Application.Wallets.UnfreezeWallet;
@@ -40,6 +41,9 @@ public static class AdminEndpoints
 
         group.MapPost("/users/{userId:guid}/wallet/unfreeze", UnfreezeWalletAsync)
             .WithName("UnfreezeWallet");
+
+        group.MapPost("/transfers/{transferId:guid}/reverse", ReverseTransferAsync)
+            .WithName("ReverseTransfer");
 
         return app;
     }
@@ -76,6 +80,24 @@ public static class AdminEndpoints
         var result = await sender.Send(new UnfreezeWalletCommand(adminId, userId, request.Reason), cancellationToken);
 
         return result.IsFailure ? result.ToProblem() : TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<ReverseTransferResponse>, UnauthorizedHttpResult, ProblemHttpResult>> ReverseTransferAsync(
+        Guid transferId,
+        ReverseTransferRequest request,
+        ClaimsPrincipal user,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } adminId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var command = new ReverseTransferCommand(adminId, transferId, request.CoverShortfall, request.Reason);
+        var result = await sender.Send(command, cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.Ok(result.Value);
     }
 
     private static async Task<Results<Ok<AuditPage>, ProblemHttpResult>> GetUserAuditAsync(
