@@ -24,6 +24,8 @@ public sealed class TierConfiguration : IEntityTypeConfiguration<Tier>
 
         builder.Navigation(t => t.Limits).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        builder.HasData(new { Id = SeedData.StandardTierId, Name = "Standard" });
+        builder.HasData(
+            new { Id = SeedData.StandardTierId, Name = "Standard" },
+            new { Id = SeedData.VerifiedTierId, Name = "Verified" });
     }
 }

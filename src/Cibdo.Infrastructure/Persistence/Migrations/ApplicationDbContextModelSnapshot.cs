@@ -162,6 +162,11 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Details")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("details");
+
                     b.Property<Guid?>("LedgerTransactionId")
                         .HasColumnType("uuid")
                         .HasColumnName("ledger_transaction_id");
@@ -190,7 +195,7 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
 
                     b.ToTable("audit_entries", null, t =>
                         {
-                            t.HasCheckConstraint("ck_audit_entries_action", "action IN ('WalletFrozen', 'WalletUnfrozen', 'TransferReversed')");
+                            t.HasCheckConstraint("ck_audit_entries_action", "action IN ('WalletFrozen', 'WalletUnfrozen', 'TransferReversed', 'TierChanged')");
                         });
                 });
 
@@ -564,6 +569,11 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("0193e2a0-0000-7000-8000-000000000001"),
                             Name = "Standard"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193e2a0-0000-7000-8000-000000000002"),
+                            Name = "Verified"
                         });
                 });
 
@@ -623,6 +633,27 @@ namespace Cibdo.Infrastructure.Persistence.Migrations
                             Currency = "EUR",
                             DailyMax = 500000L,
                             MaxPerTransfer = 100000L
+                        },
+                        new
+                        {
+                            TierId = new Guid("0193e2a0-0000-7000-8000-000000000002"),
+                            Currency = "AZN",
+                            DailyMax = 2500000L,
+                            MaxPerTransfer = 500000L
+                        },
+                        new
+                        {
+                            TierId = new Guid("0193e2a0-0000-7000-8000-000000000002"),
+                            Currency = "USD",
+                            DailyMax = 2500000L,
+                            MaxPerTransfer = 500000L
+                        },
+                        new
+                        {
+                            TierId = new Guid("0193e2a0-0000-7000-8000-000000000002"),
+                            Currency = "EUR",
+                            DailyMax = 2500000L,
+                            MaxPerTransfer = 500000L
                         });
                 });
 

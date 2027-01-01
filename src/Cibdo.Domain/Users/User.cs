@@ -101,6 +101,11 @@ public sealed class User : Entity<Guid>, IHasTimestamps
             return UserErrors.InvalidTier;
         }
 
+        if (tierId == TierId)
+        {
+            return UserErrors.AlreadyInTier;
+        }
+
         TierId = tierId;
         return Result.Success();
     }

@@ -4,5 +4,6 @@ public enum AuditAction
 {
     WalletFrozen,
     WalletUnfrozen,
-    TransferReversed
+    TransferReversed,
+    TierChanged
 }

@@ -24,7 +24,14 @@ public sealed record UserOverviewBody(
 
 public sealed record AuditPageBody(IReadOnlyList<AuditEntryBody> Items, string? NextCursor);
 
-public sealed record AuditEntryBody(Guid Id, string Admin, string Action, string Reason, Guid? LedgerTransactionId, DateTimeOffset CreatedAt);
+public sealed record AuditEntryBody(
+    Guid Id,
+    string Admin,
+    string Action,
+    string Reason,
+    string? Details,
+    Guid? LedgerTransactionId,
+    DateTimeOffset CreatedAt);
 
 public sealed record ReverseTransferBody(Guid ReversalId, long Refunded, long TakenFromRecipient, long CoveredByCibdo);
 

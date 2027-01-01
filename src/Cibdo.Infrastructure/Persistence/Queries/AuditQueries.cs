@@ -35,7 +35,7 @@ public sealed class AuditQueries : IAuditQueries
             from entry in entries
             join admin in _dbContext.Users on entry.AdminId equals admin.Id
             orderby entry.CreatedAt descending, entry.Id descending
-            select new { entry.Id, Admin = admin.Username, entry.Action, entry.Reason, entry.LedgerTransactionId, entry.CreatedAt })
+            select new { entry.Id, Admin = admin.Username, entry.Action, entry.Reason, entry.Details, entry.LedgerTransactionId, entry.CreatedAt })
             .Take(take)
             .ToListAsync(cancellationToken);
 
@@ -45,6 +45,7 @@ public sealed class AuditQueries : IAuditQueries
                 row.Admin,
                 row.Action.ToString(),
                 row.Reason,
+                row.Details,
                 row.LedgerTransactionId,
                 row.CreatedAt))
             .ToList();

@@ -14,6 +14,8 @@ public static class UserErrors
 
     public static readonly Error InvalidTier = Error.Validation("User.InvalidTier", "Tier is not valid.");
 
+    public static readonly Error AlreadyInTier = Error.Conflict("User.AlreadyInTier", "This user is already in this tier.");
+
     public static readonly Error UsernameTaken = Error.Conflict("User.UsernameTaken", "This username is already taken.");
 
     public static readonly Error EmailTaken = Error.Conflict("User.EmailTaken", "This email is already registered.");

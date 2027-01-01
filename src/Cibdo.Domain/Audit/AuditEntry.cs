@@ -5,12 +5,14 @@ namespace Cibdo.Domain.Audit;
 public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
 {
     public const int MaxReasonLength = 500;
+    public const int MaxDetailsLength = 200;
 
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid AdminId { get; private set; }
     public AuditAction Action { get; private set; }
     public Guid TargetUserId { get; private set; }
     public Guid? LedgerTransactionId { get; private set; }
+    public string? Details { get; private set; }
     public string Reason { get; private set; }
 
     private AuditEntry()
@@ -18,13 +20,21 @@ public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
         Reason = null!;
     }
 
-    private AuditEntry(Guid id, Guid adminId, AuditAction action, Guid targetUserId, string reason, Guid? ledgerTransactionId) : base(id)
+    private AuditEntry(
+        Guid id,
+        Guid adminId,
+        AuditAction action,
+        Guid targetUserId,
+        string reason,
+        Guid? ledgerTransactionId,
+        string? details) : base(id)
     {
         AdminId = adminId;
         Action = action;
         TargetUserId = targetUserId;
         Reason = reason;
         LedgerTransactionId = ledgerTransactionId;
+        Details = details;
     }
 
     public static Result<AuditEntry> Create(
@@ -32,7 +42,8 @@ public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
         AuditAction action,
         Guid targetUserId,
         string reason,
-        Guid? ledgerTransactionId = null)
+        Guid? ledgerTransactionId = null,
+        string? details = null)
     {
         if (adminId == Guid.Empty)
         {
@@ -50,6 +61,6 @@ public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
             return AuditErrors.InvalidReason;
         }
 
-        return new AuditEntry(Guid.CreateVersion7(), adminId, action, targetUserId, trimmedReason, ledgerTransactionId);
+        return new AuditEntry(Guid.CreateVersion7(), adminId, action, targetUserId, trimmedReason, ledgerTransactionId, details);
     }
 }

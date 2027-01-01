@@ -29,6 +29,9 @@ public sealed class TierLimitConfiguration : IEntityTypeConfiguration<TierLimit>
         builder.HasData(
             new { TierId = SeedData.StandardTierId, Currency = "AZN", MaxPerTransfer = 100_000L, DailyMax = 500_000L },
             new { TierId = SeedData.StandardTierId, Currency = "USD", MaxPerTransfer = 100_000L, DailyMax = 500_000L },
-            new { TierId = SeedData.StandardTierId, Currency = "EUR", MaxPerTransfer = 100_000L, DailyMax = 500_000L });
+            new { TierId = SeedData.StandardTierId, Currency = "EUR", MaxPerTransfer = 100_000L, DailyMax = 500_000L },
+            new { TierId = SeedData.VerifiedTierId, Currency = "AZN", MaxPerTransfer = 500_000L, DailyMax = 2_500_000L },
+            new { TierId = SeedData.VerifiedTierId, Currency = "USD", MaxPerTransfer = 500_000L, DailyMax = 2_500_000L },
+            new { TierId = SeedData.VerifiedTierId, Currency = "EUR", MaxPerTransfer = 500_000L, DailyMax = 2_500_000L });
     }
 }

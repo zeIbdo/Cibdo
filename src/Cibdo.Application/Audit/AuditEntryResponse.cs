@@ -5,5 +5,6 @@ public sealed record AuditEntryResponse(
     string Admin,
     string Action,
     string Reason,
+    string? Details,
     Guid? LedgerTransactionId,
     DateTimeOffset CreatedAt);

@@ -7,6 +7,7 @@ using Cibdo.Application.Audit.GetUserAudit;
 using Cibdo.Application.Transactions;
 using Cibdo.Application.Transactions.GetMyTransactions;
 using Cibdo.Application.Transfers.ReverseTransfer;
+using Cibdo.Application.Users.ChangeTier;
 using Cibdo.Application.Users.FindUser;
 using Cibdo.Application.Wallets.FreezeWallet;
 using Cibdo.Application.Wallets.UnfreezeWallet;
@@ -41,6 +42,9 @@ public static class AdminEndpoints
 
         group.MapPost("/users/{userId:guid}/wallet/unfreeze", UnfreezeWalletAsync)
             .WithName("UnfreezeWallet");
+
+        group.MapPost("/users/{userId:guid}/tier", ChangeTierAsync)
+            .WithName("ChangeTier");
 
         group.MapPost("/transfers/{transferId:guid}/reverse", ReverseTransferAsync)
             .WithName("ReverseTransfer");
@@ -78,6 +82,23 @@ public static class AdminEndpoints
         }
 
         var result = await sender.Send(new UnfreezeWalletCommand(adminId, userId, request.Reason), cancellationToken);
+
+        return result.IsFailure ? result.ToProblem() : TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> ChangeTierAsync(
+        Guid userId,
+        ChangeTierRequest request,
+        ClaimsPrincipal user,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetUserId() is not { } adminId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await sender.Send(new ChangeTierCommand(adminId, userId, request.Tier, request.Reason), cancellationToken);
 
         return result.IsFailure ? result.ToProblem() : TypedResults.NoContent();
     }

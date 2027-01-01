@@ -227,6 +227,14 @@ public class UserTests
     }
 
     [Fact]
+    public void ChangeTier_SameTier_ReturnsAlreadyInTier()
+    {
+        var user = CreateUser();
+
+        Assert.Equal(UserErrors.AlreadyInTier, user.ChangeTier(TierId).Error);
+    }
+
+    [Fact]
     public void ChangeTier_EmptyTier_ReturnsErrorAndKeepsOldTier()
     {
         var user = CreateUser();

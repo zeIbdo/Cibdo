@@ -22,4 +22,13 @@ public sealed class TierRepository : ITierRepository
         _dbContext.Tiers
             .Include(t => t.Limits)
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+
+    public async Task<Tier?> GetByNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var tiers = await _dbContext.Tiers
+            .Include(t => t.Limits)
+            .ToListAsync(cancellationToken);
+
+        return tiers.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
 }

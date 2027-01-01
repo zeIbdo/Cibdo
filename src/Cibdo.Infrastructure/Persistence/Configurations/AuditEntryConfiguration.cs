@@ -19,6 +19,7 @@ public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntr
 
         builder.Property(e => e.Action).HasConversion<string>().HasMaxLength(50);
         builder.Property(e => e.Reason).HasMaxLength(AuditEntry.MaxReasonLength);
+        builder.Property(e => e.Details).HasMaxLength(AuditEntry.MaxDetailsLength);
 
         builder.HasOne<User>()
             .WithMany()
