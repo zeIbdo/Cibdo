@@ -55,6 +55,11 @@ public sealed class AuditEntry : Entity<Guid>, IHasCreatedAt
             return AuditErrors.InvalidTargetUser;
         }
 
+        if (adminId == targetUserId)
+        {
+            return AuditErrors.OwnAccount;
+        }
+
         var trimmedReason = reason?.Trim();
         if (string.IsNullOrEmpty(trimmedReason) || trimmedReason.Length > MaxReasonLength)
         {

@@ -63,6 +63,15 @@ public sealed class ReverseTransferCommandHandler : ICommandHandler<ReverseTrans
         var recipientAccount = lockedAccounts.Single(a => a.Id == recipientAccountId);
         var fraudLossAccount = lockedAccounts.SingleOrDefault(a => a.Id == fraudLossAccountId);
 
+        var adminWallet = await _walletRepository.GetByUserIdAsync(command.AdminId, cancellationToken);
+        if (adminWallet is { })
+        {
+            if (senderAccount.WalletId == adminWallet.Id)
+            {
+                return AuditErrors.OwnAccount;
+            }
+        }
+
         var reversalResult = transfer.ReverseTransfer(senderAccount, recipientAccount, fraudLossAccount, _timeProvider.GetUtcNow());
         if (reversalResult.IsFailure)
         {

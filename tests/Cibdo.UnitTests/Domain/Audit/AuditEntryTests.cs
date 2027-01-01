@@ -18,6 +18,12 @@ public class AuditEntryTests
         Assert.Equal("Stolen account", entry.Reason);
     }
 
+    [Fact]
+    public void Create_AdminIsTheTarget_ReturnsOwnAccount()
+    {
+        Assert.Equal(AuditErrors.OwnAccount, AuditEntry.Create(AdminId, AuditAction.TierChanged, AdminId, "Please").Error);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
